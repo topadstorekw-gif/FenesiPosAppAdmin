@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:control_app_admin/screens/catalog/brands_screen.dart';
 import 'package:control_app_admin/screens/catalog/categories_screen.dart';
 import 'package:control_app_admin/screens/catalog/product_images.dart';
 import 'package:control_app_admin/screens/pos/expenses_screen.dart';
@@ -270,5 +271,34 @@ void main() {
     final e = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/categories/5').single);
     expect(e['remove_image'], true);
     expect(e.containsKey('media_id'), false);
+  });
+
+  testWidgets('العلامات: الاسم الإنجليزي مخفي — الجديدة تأخذ الاسم العربي، والقديمة يبقى اسمها', (t) async {
+    await phone(t);
+    final env = TestEnv(role: 'owner');
+    env.server
+      ..on(
+        'GET',
+        '/api/mobile/admin/brands',
+        (_) => {
+          'brands': [
+            {'id': 3, 'name': 'UGREEN', 'name_ar': 'يوجرين', 'is_active': true, 'products': 1},
+          ],
+        },
+      )
+      ..on('POST', '/api/mobile/admin/brands', (_) => {'message': 'تم'})
+      ..on('POST', '/api/mobile/admin/brands/3', (_) => {'message': 'تم'});
+    await t.pumpWidget(env.wrap(const BrandsScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(FloatingActionButton));
+    await t.pumpAndSettle();
+    expect(find.text('الاسم بالإنجليزي'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'الاسم بالعربي'), 'أنكر');
+    await tap(t, find.text('حفظ').last);
+    expect(env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/brands').single)['name'], 'أنكر');
+    await t.tap(find.textContaining('يوجرين').first);
+    await t.pumpAndSettle();
+    await tap(t, find.text('حفظ').last);
+    expect(env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/brands/3').single)['name'], 'UGREEN');
   });
 }

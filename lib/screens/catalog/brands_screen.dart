@@ -61,7 +61,7 @@ class _BrandsScreenState extends State<BrandsScreen> with Loader {
                 children: [
                   Text(b == null ? (ar ? 'علامة جديدة' : 'New brand') : (ar ? 'تعديل العلامة' : 'Edit brand'), style: Theme.of(ctx).textTheme.titleLarge),
                   const SizedBox(height: 14),
-                  tf('name', ar ? 'الاسم بالإنجليزي' : 'Name (English)', ltr: true),
+                  if (UiFlags.brandNameEn) tf('name', ar ? 'الاسم بالإنجليزي' : 'Name (English)', ltr: true),
                   tf('name_ar', ar ? 'الاسم بالعربي' : 'Name (Arabic)'),
                   tf('description', ar ? 'وصف قصير' : 'Short description', lines: 2, max: 200),
                   Text(ar ? 'لون العلامة' : 'Brand color', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -110,6 +110,8 @@ class _BrandsScreenState extends State<BrandsScreen> with Loader {
                           if (!(b != null && e.key.startsWith('meta_') && !b.containsKey(e.key) && e.value.text.trim().isEmpty)) e.key: e.value.text.trim(),
                         'color': color ?? '',
                       };
+                      // الاسم الإنجليزي مخفي والخادم يطلبه: الفاضي = الاسم العربي
+                      if ((body['name'] ?? '').isEmpty) body['name'] = c['name_ar']!.text.trim();
                       try {
                         final r = b == null ? await api.post('admin/brands', body) : await api.post('admin/brands/${b['id']}', body);
                         toast(r['message']?.toString() ?? '');
