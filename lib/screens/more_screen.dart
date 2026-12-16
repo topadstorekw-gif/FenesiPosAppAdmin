@@ -140,6 +140,11 @@ class MoreScreen extends StatelessWidget {
           group(l.t('management'), [
             tile(Icons.star_rounded, 'reviews', const ReviewsScreen(), badge: sync.pendingReviews, color: Brand.orange),
             tile(Icons.insights_rounded, 'activity', const ActivityScreen(), show: s.can('activity_view'), color: const Color(0xFF0891B2)),
+            // عنوان «المتجر والمحتوى» انشال مثل لوحة الويب، وأزراره هنا
+            tile(Icons.category_rounded, 'categories', const CategoriesScreen(), color: Brand.green),
+            tile(Icons.workspace_premium_rounded, 'brands', const BrandsScreen(), color: Brand.amber),
+            tile(Icons.view_carousel_rounded, 'home_slider', const SliderScreen(), color: Brand.teal),
+            tile(Icons.web_rounded, 'pages_footer', const PagesScreen(), color: Brand.slate),
           ]),
           // قسم التسويق مخفي بطلب المالك (UiFlags.marketing)
           if (UiFlags.marketing)
@@ -148,12 +153,6 @@ class MoreScreen extends StatelessWidget {
               tile(Icons.campaign_rounded, 'customer_push', const CustomerPushScreen(), show: s.can('app_push_send'), color: const Color(0xFF7C3AED)),
               tile(Icons.link_rounded, 'bio_page', const BioScreen(), color: const Color(0xFFDB2777)),
             ]),
-          group(l.t('catalog'), [
-            tile(Icons.category_rounded, 'categories', const CategoriesScreen(), color: Brand.green),
-            tile(Icons.workspace_premium_rounded, 'brands', const BrandsScreen(), color: Brand.amber),
-            tile(Icons.view_carousel_rounded, 'home_slider', const SliderScreen(), color: Brand.teal),
-            tile(Icons.web_rounded, 'pages_footer', const PagesScreen(), color: Brand.slate),
-          ]),
           group(l.t('settings'), [
             tile(Icons.power_settings_new_rounded, 'store_status', const StoreStatusScreen(), color: Brand.red),
             tile(Icons.storefront_rounded, 'store_settings', const StoreSettingsScreen()),

@@ -874,7 +874,7 @@ class ProductEditScreen extends StatefulWidget {
 
 class _ProductEditScreenState extends State<ProductEditScreen> {
   final _form = GlobalKey<FormState>();
-  late final Map<String, dynamic> p = Map<String, dynamic>.from(widget.product ?? {'is_visible': true, 'is_featured': false, 'stock_qty': 0, 'low_stock_threshold': 5});
+  late final Map<String, dynamic> p = Map<String, dynamic>.from(widget.product ?? {'is_visible': true, 'is_featured': false, 'stock_qty': 0, 'low_stock_threshold': 0});
   final f = <String, TextEditingController>{};
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> brands = [];

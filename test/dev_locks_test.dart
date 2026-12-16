@@ -92,6 +92,8 @@ void main() {
     expect(find.text('SEO وتسوق جوجل'), findsNothing);
     // قسم «التسويق» مخفي بطلب المالك
     expect(find.text('التسويق'), findsNothing);
+    // عنوان «المتجر والمحتوى» انشال وأزراره صارت تحت «الإدارة»
+    expect(find.text('المتجر والمحتوى'), findsNothing);
     expect(find.text('المطوّر: أقسام اللوحة'), findsNothing);
     expect(find.text('الأقسام'), findsOneWidget);
 

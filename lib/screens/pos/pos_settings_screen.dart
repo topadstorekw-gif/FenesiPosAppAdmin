@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/nav.dart';
+import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import 'pos_core.dart';
@@ -248,6 +251,15 @@ class _CashiersScreenState extends State<CashiersScreen> with Loader {
     final pin = TextEditingController();
     var role = u?['role']?.toString() ?? 'cashier';
     var active = u?['is_active'] != false;
+    // حساب دخول خاص للكاشير (اسم مستخدم + كلمة مرور، نقطة البيع فقط) — يضيفه المالك أو المدير فقط
+    final r0 = context.read<Session>().role;
+    final canLogin = r0 == 'owner' || r0 == 'manager';
+    final login = mapOf(u?['login']);
+    final hadLogin = login.isNotEmpty;
+    var loginOn = login['enabled'] == true;
+    final username = TextEditingController(text: login['username']?.toString() ?? '');
+    final password = TextEditingController();
+    final loginUrl = data?['login_url']?.toString() ?? '';
     final ok = await sheet<bool>(
       context,
       title: u == null ? 'كاشير جديد' : 'تعديل ${u['name']}',
@@ -264,6 +276,53 @@ class _CashiersScreenState extends State<CashiersScreen> with Loader {
               onTap: () => set(() => role = r.key),
             ),
           SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => set(() => active = v), title: const Text('نشط')),
+          if (canLogin) ...[
+            const Divider(),
+            SwitchListTile(
+              key: const Key('cashier_login'),
+              contentPadding: EdgeInsets.zero,
+              value: loginOn,
+              onChanged: (v) => set(() => loginOn = v),
+              title: const Text('حساب دخول خاص للكاشير'),
+              subtitle: const Text('يدخل باسم مستخدم وكلمة مرور ويشوف نقطة البيع فقط', style: TextStyle(fontSize: 12)),
+            ),
+            if (loginOn) ...[
+              TextField(
+                key: const Key('cashier_username'),
+                controller: username,
+                autocorrect: false,
+                enableSuggestions: false,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'اسم المستخدم (إنجليزي بدون مسافات)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('cashier_password'),
+                controller: password,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(labelText: hadLogin ? 'كلمة مرور جديدة (اتركها فارغة للإبقاء)' : 'كلمة المرور (8 أحرف على الأقل)'),
+              ),
+              if (loginUrl.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.link_rounded),
+                  title: const Text('رابط دخول الكاشير'),
+                  subtitle: Text(loginUrl, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12)),
+                  trailing: IconButton(
+                    tooltip: 'نسخ',
+                    icon: const Icon(Icons.copy_rounded, size: 20),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: loginUrl));
+                      toast('تم النسخ');
+                    },
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ],
           FilledButton(key: const Key('cashier_save'), onPressed: () => Navigator.pop(c, true), child: const Text('حفظ')),
         ],
       ),
@@ -278,6 +337,12 @@ class _CashiersScreenState extends State<CashiersScreen> with Loader {
         if (pin.text.trim().isNotEmpty) 'pin': pin.text.trim(),
         'role': role,
         'is_active': active,
+        // الحقول تُرسل فقط لمن يقدر يضيف حساب دخول (غيرهم يرفضهم الخادم) ولا تُرسل كلمة مرور فارغة
+        if (canLogin && (loginOn || hadLogin)) ...{
+          'login_enabled': loginOn,
+          if (loginOn) 'login_username': username.text.trim(),
+          if (loginOn && password.text.isNotEmpty) 'login_password': password.text,
+        },
       }),
     );
     if (r != null) reload();
@@ -307,7 +372,13 @@ class _CashiersScreenState extends State<CashiersScreen> with Loader {
               child: ListTile(
                 leading: IconBox(Icons.badge_rounded, color: u['is_active'] == false ? Colors.grey : Brand.teal),
                 title: Text(u['name'].toString()),
-                subtitle: Text('${u['role_label'] ?? u['role']}${u['last_login_at'] != null ? ' · آخر دخول ${Fmt.ago(u['last_login_at'])}' : ''}'),
+                subtitle: Text(
+                  [
+                    '${u['role_label'] ?? u['role']}',
+                    if (mapOf(u['login'])['enabled'] == true) 'حساب دخول: ${mapOf(u['login'])['username']}',
+                    if (u['last_login_at'] != null) 'آخر دخول ${Fmt.ago(u['last_login_at'])}',
+                  ].join(' · '),
+                ),
                 trailing: u['is_active'] == false ? const Text('موقوف') : null,
                 onTap: () => _edit(u),
               ),

@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/nav.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/ui_flags.dart';
 import '../../widgets/common.dart';
 import '../orders_screen.dart';
 import 'pos_core.dart';
@@ -1092,25 +1093,28 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             ),
           for (final l in lines) _lineCard(l),
           const SizedBox(height: 8),
-          Text('مصاريف إضافية (شحن، جمارك…) تُوزّع على التكلفة', style: TextStyle(color: cs.outline)),
-          for (final e in extras)
-            Row(
-              children: [
-                Expanded(flex: 3, child: Field(e.$1, 'البند')),
-                const SizedBox(width: 8),
-                Expanded(flex: 2, child: Field(e.$2, 'المبلغ', number: true, onChanged: (_) => setState(() {}))),
-                IconButton(onPressed: () => setState(() => extras.remove(e)), icon: const Icon(Icons.close_rounded)),
-              ],
+          // «مصاريف وخصم» مخفية مثل لوحة الويب (القيم القديمة تُرسل كما هي)
+          if (UiFlags.purchaseExtras) ...[
+            Text('مصاريف إضافية (شحن، جمارك…) تُوزّع على التكلفة', style: TextStyle(color: cs.outline)),
+            for (final e in extras)
+              Row(
+                children: [
+                  Expanded(flex: 3, child: Field(e.$1, 'البند')),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 2, child: Field(e.$2, 'المبلغ', number: true, onChanged: (_) => setState(() {}))),
+                  IconButton(onPressed: () => setState(() => extras.remove(e)), icon: const Icon(Icons.close_rounded)),
+                ],
+              ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(() => extras.add((TextEditingController(text: extras.isEmpty ? 'شحن' : ''), TextEditingController()))),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('إضافة مصروف'),
+              ),
             ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () => setState(() => extras.add((TextEditingController(text: extras.isEmpty ? 'شحن' : ''), TextEditingController()))),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('إضافة مصروف'),
-            ),
-          ),
-          Field(discount, 'خصم المورد', number: true, onChanged: (_) => setState(() {})),
+            Field(discount, 'خصم المورد', number: true, onChanged: (_) => setState(() {})),
+          ],
           Field(notes, 'ملاحظات', lines: 2),
           PurchaseAttachments(
             files: files,

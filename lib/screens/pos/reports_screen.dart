@@ -24,7 +24,7 @@ num profitAfterDelivery(Map d) => n(d['gross_profit']) + n(mapOf(d['delivery'])[
 
 Color _sign(num v) => v < 0 ? Brand.red : Brand.green;
 
-/// تقارير الشركة (مختصرة مثل لوحة الويب): رأس المال، الأرباح، حسب المنتج، حسب الفاتورة، المستحقات، حركة المخزون
+/// تقارير الشركة (مختصرة مثل لوحة الويب): رأس المال، الأرباح، حسب المنتج، حسب الفاتورة، حسب الكاشير، المستحقات، حركة المخزون
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key, this.initial = 0});
 
@@ -35,8 +35,8 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProviderStateMixin {
-  static const _tabs = ['رأس المال', 'رأس المال حسب المنتج', 'الأرباح', 'حسب المنتج', 'حسب الفاتورة', 'المستحقات', 'حركة المخزون'];
-  static const _ranged = {2, 3, 4, 6};
+  static const _tabs = ['رأس المال', 'رأس المال حسب المنتج', 'الأرباح', 'حسب المنتج', 'حسب الفاتورة', 'حسب الكاشير', 'المستحقات', 'حركة المخزون'];
+  static const _ranged = {2, 3, 4, 5, 7};
   late final tabs = TabController(length: _tabs.length, vsync: this, initialIndex: widget.initial)..addListener(() => setState(() {}));
   Range range = monthRange();
 
@@ -69,6 +69,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               _Profit(range: range),
               _Products(range: range),
               _Invoices(range: range),
+              _Cashiers(range: range),
               const _Dues(),
               MovesView(from: range.from, to: range.to),
             ],
@@ -717,6 +718,176 @@ class _ProductsState extends State<_Products> with Loader, _RangeReload, Automat
       );
     });
   }
+}
+
+// ===== حسب الكاشير: مبيعات وربح ومصاريف كل كاشير =====
+class _Cashiers extends StatefulWidget {
+  const _Cashiers({required this.range});
+
+  final Range range;
+
+  @override
+  State<_Cashiers> createState() => _CashiersState();
+}
+
+class _CashiersState extends State<_Cashiers> with Loader, _RangeReload, AutomaticKeepAliveClientMixin {
+  @override
+  Range get range => widget.range;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Future<Map<String, dynamic>> fetch() => Pos.get(context, 'reports/cashiers', rq);
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return body((d) {
+      final rows = listOf(d['cashiers']);
+      final t = mapOf(d['totals']);
+      if (rows.isEmpty) return _empty('لا توجد مبيعات للكاشيرية في هذه الفترة', Icons.badge_rounded);
+      return ListView(
+        padding: const EdgeInsets.only(top: 6, bottom: 40),
+        children: [
+          StatGrid([
+            StatBox('المبيعات (${t['count'] ?? 0} فاتورة)', money(t['sales']), icon: Icons.payments_rounded, color: Brand.teal),
+            StatBox('الربح', money(t['profit']), icon: Icons.trending_up_rounded, color: _sign(n(t['profit']))),
+            StatBox('مصاريف الكاشيرية', money(t['expenses']), icon: Icons.receipt_long_rounded, color: Brand.amber),
+            StatBox('الصافي', money(t['net']), icon: Icons.account_balance_wallet_rounded, color: _sign(n(t['net']))),
+          ]),
+          if (n(t['general_expenses']) > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('الصافي مخصوم منه مصاريف عامة غير مسجّلة على كاشير: ${money(t['general_expenses'])}', style: const TextStyle(fontSize: 12)),
+            ),
+          for (final r in rows)
+            Card(
+              key: Key('rc_${r['key']}'),
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: ListTile(
+                leading: const IconBox(Icons.badge_rounded, color: Brand.blue),
+                title: Text(r['name']?.toString() ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  [
+                    '${r['count'] ?? 0} فاتورة · ${r['qty'] ?? 0} قطعة',
+                    'مبيعات ${moneyShort(r['sales'])} · ربح ${moneyShort(r['profit'])}',
+                    if (n(r['expenses']) > 0) 'مصاريف ${moneyShort(r['expenses'])}',
+                    if (n(r['no_cost']) > 0) 'بعضها بدون تكلفة',
+                  ].join('\n'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      money(r['net']),
+                      style: TextStyle(fontWeight: FontWeight.w900, color: _sign(n(r['net']))),
+                    ),
+                    const Text('الصافي', style: TextStyle(fontSize: 11.5)),
+                  ],
+                ),
+                onTap: r['key'] == null ? null : () => push(context, CashierReportScreen(cashierKey: r['key'].toString(), name: r['name']?.toString() ?? '', range: range)),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+/// تفاصيل كاشير: مبيعاته حسب المنتج ومصاريفه في الفترة
+class CashierReportScreen extends StatefulWidget {
+  const CashierReportScreen({super.key, required this.cashierKey, required this.name, this.range});
+
+  final String cashierKey, name;
+  final Range? range;
+
+  @override
+  State<CashierReportScreen> createState() => _CashierReportScreenState();
+}
+
+class _CashierReportScreenState extends State<CashierReportScreen> with Loader {
+  late Range range = widget.range ?? monthRange();
+
+  @override
+  Future<Map<String, dynamic>> fetch() => Pos.get(context, 'reports/cashiers', {'from': range.from, 'to': range.to, 'key': widget.cashierKey});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.name.isEmpty ? 'الكاشير' : widget.name)),
+    body: Column(
+      children: [
+        DateRangeBar(
+          value: range,
+          onChanged: (r) {
+            setState(() => range = r);
+            reload();
+          },
+        ),
+        Expanded(
+          child: body((d) {
+            final c = mapOf(d['cashier']);
+            final products = listOf(d['products']);
+            final expenses = listOf(d['expenses']);
+            return ListView(
+              padding: const EdgeInsets.only(top: 8, bottom: 40),
+              children: [
+                StatGrid([
+                  StatBox('المبيعات (${c['count'] ?? 0} فاتورة)', money(c['sales']), icon: Icons.payments_rounded, color: Brand.teal),
+                  StatBox('الربح', money(c['profit']), icon: Icons.trending_up_rounded, color: _sign(n(c['profit']))),
+                  StatBox('المصاريف', money(c['expenses']), icon: Icons.receipt_long_rounded, color: Brand.amber),
+                  StatBox('الصافي', money(c['net']), icon: Icons.account_balance_wallet_rounded, color: _sign(n(c['net']))),
+                ]),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text('المبيعات حسب المنتج', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+                if (products.isEmpty) const EmptyView(icon: Icons.bar_chart_rounded, text: 'لا توجد مبيعات في هذه الفترة'),
+                for (final p in products)
+                  Card(
+                    key: Key('rcp_${p['id']}'),
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: ListTile(
+                      title: Text(
+                        p['name']?.toString() ?? '—',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text('${p['qty']} قطعة · مبيعات ${moneyShort(p['sales'])}${n(p['no_cost']) > 0 ? ' · بدون تكلفة' : ''}', style: const TextStyle(fontSize: 12)),
+                      trailing: Text(
+                        money(p['profit']),
+                        style: TextStyle(fontWeight: FontWeight.w900, color: _sign(n(p['profit']))),
+                      ),
+                      onTap: p['id'] == null ? null : () => push(context, ProductSalesScreen(productId: n(p['id']).toInt(), range: range)),
+                    ),
+                  ),
+                if (expenses.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Text('مصاريف على الكاشير', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                  for (final e in expenses)
+                    Card(
+                      key: Key('rce_${e['id']}'),
+                      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: ListTile(
+                        leading: const IconBox(Icons.receipt_long_rounded, color: Brand.amber),
+                        title: Text(e['title']?.toString() ?? '${e['number'] ?? ''}'),
+                        subtitle: Text([if (e['number'] != null) e['number'], Fmt.date(e['spent_on'])].join(' · '), style: const TextStyle(fontSize: 12)),
+                        trailing: Text(money(e['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                ],
+              ],
+            );
+          }),
+        ),
+      ],
+    ),
+  );
 }
 
 // ===== الربح حسب الفاتورة =====

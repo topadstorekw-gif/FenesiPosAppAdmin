@@ -956,6 +956,7 @@ void main() {
     expect(b['barcode'], '6901234567890');
     expect(b['track_serial'], true);
     expect(b.containsKey('slug'), false);
+    expect('${b['low_stock_threshold']}', '0'); // حد التنبيه الافتراضي 0 مثل المتجر
   });
 
   testWidgets('تعديل منتج: الحقول المخفية تُرسل كما جاءت (لا تنمسح)', (t) async {

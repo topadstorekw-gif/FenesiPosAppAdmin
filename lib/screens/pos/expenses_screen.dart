@@ -94,6 +94,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     subtitle: Text(
                       [
                         e['category'] ?? 'بدون تصنيف',
+                        if ((e['cashier'] ?? '').toString().isNotEmpty) 'على ${e['cashier']}',
                         e['status'] == 'paid' ? Fmt.date(e['spent_on'], time: false) : 'يستحق ${Fmt.date(e['due_date'] ?? e['spent_on'], time: false)}',
                         if (e['repeat'] != null && e['repeat'] != 'none') e['repeat_label'],
                       ].join(' · '),
@@ -149,23 +150,25 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 }
 
-Future<(List<Map<String, dynamic>>, List<Map<String, dynamic>>)> _lists(BuildContext context) async {
+/// التصنيفات والحسابات والكاشيرية (cashiers من expense-categories، للمصروف «على الكاشير»)
+Future<(List<Map<String, dynamic>>, List<Map<String, dynamic>>, List<Map<String, dynamic>>)> _lists(BuildContext context) async {
   try {
     final r = await Future.wait([Pos.get(context, 'expense-categories'), Pos.get(context, 'accounts')]);
-    return (listOf(r[0]['categories']).where((c) => c['is_active'] != false).toList(), listOf(r[1]['accounts']).where((a) => a['is_active'] != false).toList());
+    return (listOf(r[0]['categories']).where((c) => c['is_active'] != false).toList(), listOf(r[1]['accounts']).where((a) => a['is_active'] != false).toList(), listOf(r[0]['cashiers']));
   } on ApiException catch (e) {
     toast(e.message, error: true);
-    return (<Map<String, dynamic>>[], <Map<String, dynamic>>[]);
+    return (<Map<String, dynamic>>[], <Map<String, dynamic>>[], <Map<String, dynamic>>[]);
   }
 }
 
 Future<bool> editExpense(BuildContext context, Map<String, dynamic>? e) async {
-  final (cats, accounts) = await _lists(context);
+  final (cats, accounts, cashiers) = await _lists(context);
   if (!context.mounted) return false;
   final title = TextEditingController(text: e?['title']?.toString() ?? '');
   final amount = TextEditingController(text: e == null ? '' : '${e['amount']}');
   final note = TextEditingController(text: e?['note']?.toString() ?? '');
   int? cat = e?['category_id'] == null ? null : n(e!['category_id']).toInt();
+  int? cashier = e?['pos_user_id'] == null ? null : n(e!['pos_user_id']).toInt();
   int? account = e?['account_id'] == null ? (accounts.isEmpty ? null : n(accounts.first['id']).toInt()) : n(e!['account_id']).toInt();
   var status = e?['status']?.toString() ?? 'paid';
   var repeat = e?['repeat']?.toString() ?? 'none';
@@ -188,6 +191,21 @@ Future<bool> editExpense(BuildContext context, Map<String, dynamic>? e) async {
           ],
           onChanged: (v) => set(() => cat = v),
         ),
+        if (cashiers.isNotEmpty || cashier != null) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int?>(
+            key: const Key('exp_cashier'),
+            isExpanded: true,
+            initialValue: cashier,
+            decoration: const InputDecoration(labelText: 'على الكاشير', helperText: 'يُخصم من صافي الكاشير في تقرير «حسب الكاشير»'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('مصروف عام (بدون كاشير)')),
+              for (final x in cashiers) DropdownMenuItem(value: n(x['id']).toInt(), child: Text(x['name'].toString())),
+              if (cashier != null && !cashiers.any((x) => n(x['id']).toInt() == cashier)) DropdownMenuItem(value: cashier, child: Text(e?['cashier']?.toString() ?? 'كاشير #$cashier')),
+            ],
+            onChanged: (v) => set(() => cashier = v),
+          ),
+        ],
         const SizedBox(height: 12),
         Choice<String>(options: const [('paid', 'مدفوع', Icons.check_rounded), ('due', 'مستحق (يُدفع لاحقاً)', Icons.schedule_rounded)], value: status, onChanged: (v) => set(() => status = v)),
         const SizedBox(height: 8),
@@ -232,6 +250,7 @@ Future<bool> editExpense(BuildContext context, Map<String, dynamic>? e) async {
     'title': title.text.trim(),
     'amount': dbl(amount.text) ?? 0,
     'category_id': cat,
+    'pos_user_id': cashier,
     'spent_on': spent,
     'status': status,
     'due_date': status == 'due' ? (due ?? spent) : null,
@@ -243,7 +262,7 @@ Future<bool> editExpense(BuildContext context, Map<String, dynamic>? e) async {
 }
 
 Future<bool> payExpense(BuildContext context, Map<String, dynamic> e) async {
-  final (_, accounts) = await _lists(context);
+  final (_, accounts, _) = await _lists(context);
   if (!context.mounted) return false;
   if (accounts.isEmpty) {
     toast('لا توجد حسابات (الصندوق/البنك). أضفها من لوحة التحكم.', error: true);

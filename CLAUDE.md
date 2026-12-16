@@ -155,6 +155,13 @@
     «ملصقات الباركود» و«التحديثات» غير موجودة في التطبيق ولا تُضاف بدون طلب. الاسم يبقى «فينيسا» (المالك اختاره بدل FenesiPos).
   - قسم «التسويق» في المزيد (الكوبونات والعروض، إشعارات العملاء، صفحة Bio) مخفي بطلب المالك: `UiFlags.marketing = false` (الشاشات باقية في الكود).
   - اختبارات: `test/dev_locks_test.dart`.
+  - الدفعة الثانية («سويها كلها»): المنتج الجديد حد التنبيه 0؛ الأقسام: الاسم الإنجليزي و«داخل قسم» والرابط مخفية (`UiFlags.categoryExtra`، تُرسل كما جاءت)؛
+    الشراء: «مصاريف وخصم» مخفية (`UiFlags.purchaseExtras`، تُرسل كما جاءت)؛ المزيد: عنوان «المتجر والمحتوى» انشال وأزراره (الأقسام، العلامات، السلايدر، الصفحات والفوتر) تحت «الإدارة».
+    التقارير: تبويب «حسب الكاشير» (`_Cashiers`، السادس، _ranged = {2,3,4,5,7}) ← GET systempos/reports/cashiers?from&to {cashiers[{key,name,count,qty,sales,cost,profit,expenses,net,no_cost}], totals{…, general_expenses}}،
+    والضغط ← `CashierReportScreen` (`key=u<id>|a<id>` ← cashier, products[], expenses[]). المصاريف: «على الكاشير» (`exp_cashier` ← `pos_user_id`، القائمة من expense-categories ‏cashiers).
+    الكاشيرية: «حساب دخول خاص» (`cashier_login`/`cashier_username`/`cashier_password` ← login_enabled/login_username/login_password، كلمة المرور فارغة = تبقى) للمالك والمدير فقط
+    (غيرهم لا تُرسل الحقول)، ورابط الدخول `login_url` للنسخ. اختبارات: `test/store_batch2_test.dart`.
+    مؤجّل بانتظار قرار المالك: إخفاء شاشات المتجر عند قفل `site`.
 
 ## غير موجود في التطبيق (لوحة الويب فقط)
 إدارة مكتبة الوسائط (حذف/إعادة تسمية) وإضافة شرائح جديدة للسلايدر (رفع صور المنتج موجود)، أقسام الصفحة الرئيسية، محتوى الصفحات (المحرر).

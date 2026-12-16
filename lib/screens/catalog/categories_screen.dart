@@ -76,24 +76,25 @@ class _CategoriesScreenState extends State<CategoriesScreen> with Loader {
                   Text(cat == null ? (ar ? 'قسم جديد' : 'New category') : (ar ? 'تعديل القسم' : 'Edit category'), style: Theme.of(ctx).textTheme.titleLarge),
                   const SizedBox(height: 14),
                   tf('name_ar', ar ? 'الاسم بالعربي' : 'Arabic name'),
-                  tf('name_en', ar ? 'الاسم بالإنجليزي' : 'English name', ltr: true),
-                  DropdownButtonFormField<dynamic>(
-                    isExpanded: true,
-                    initialValue: parentId,
-                    decoration: InputDecoration(labelText: ar ? 'القسم الرئيسي' : 'Parent', errorText: err('parent_id')),
-                    items: [
-                      DropdownMenuItem(value: null, child: Text(ar ? '— قسم رئيسي —' : '— Top level —')),
-                      for (final (x, depth) in tree)
-                        if (x['id'] != cat?['id'])
-                          DropdownMenuItem(
-                            value: x['id'],
-                            child: Text('${'   ' * depth}${x['name_ar']}', overflow: TextOverflow.ellipsis),
-                          ),
-                    ],
-                    onChanged: (v) => set(() => parentId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  tf('slug', ar ? 'الرابط (إنجليزي، اختياري)' : 'Slug (optional)', ltr: true),
+                  // الاسم الإنجليزي و«داخل قسم» والرابط مخفية مثل لوحة الويب (القيم تُرسل كما حُمّلت)
+                  if (UiFlags.categoryExtra) tf('name_en', ar ? 'الاسم بالإنجليزي' : 'English name', ltr: true),
+                  if (UiFlags.categoryExtra)
+                    DropdownButtonFormField<dynamic>(
+                      isExpanded: true,
+                      initialValue: parentId,
+                      decoration: InputDecoration(labelText: ar ? 'القسم الرئيسي' : 'Parent', errorText: err('parent_id')),
+                      items: [
+                        DropdownMenuItem(value: null, child: Text(ar ? '— قسم رئيسي —' : '— Top level —')),
+                        for (final (x, depth) in tree)
+                          if (x['id'] != cat?['id'])
+                            DropdownMenuItem(
+                              value: x['id'],
+                              child: Text('${'   ' * depth}${x['name_ar']}', overflow: TextOverflow.ellipsis),
+                            ),
+                      ],
+                      onChanged: (v) => set(() => parentId = v),
+                    ),
+                  if (UiFlags.categoryExtra) ...[const SizedBox(height: 12), tf('slug', ar ? 'الرابط (إنجليزي، اختياري)' : 'Slug (optional)', ltr: true)],
                   // SEO مخفي بطلب المالك (القيم المحفوظة تُرسل كما هي)
                   if (UiFlags.seo)
                     ExpansionTile(
