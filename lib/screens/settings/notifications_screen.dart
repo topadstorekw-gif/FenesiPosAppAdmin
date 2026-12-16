@@ -115,7 +115,7 @@ class _ApnsCardState extends State<_ApnsCard> {
   late bool enabled = widget.cfg['enabled'] == true;
   late final keyId = TextEditingController(text: (widget.cfg['key_id'] ?? '').toString());
   late final teamId = TextEditingController(text: (widget.cfg['team_id'] ?? '').toString());
-  late final bundle = TextEditingController(text: (widget.cfg['bundle_id'] ?? 'com.topadstore.admin').toString());
+  late final bundle = TextEditingController(text: (widget.cfg['bundle_id'] ?? 'com.fenesa.admin').toString());
   final key = TextEditingController();
 
   @override

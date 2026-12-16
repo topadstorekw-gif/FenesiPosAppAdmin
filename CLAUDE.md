@@ -8,7 +8,7 @@
 ## قواعد المالك (اقرأها أول كل محادثة)
 - الريبو الجديد `topadstorekw-gif/FenesiPosAppAdmin` نسخة كاملة من `ControlAppAdmin` (16 ديسمبر 2026).
 - اسم التطبيق «فينيسا» (Fenesa بالإنجليزي، `app_name`)، البندل `com.fenesa.admin`، الإصدار يبدأ من 0.0.1 (`pubspec.yaml` و`Session.appVersion`)،
-  والإصدارات في GitHub ‏v0.0.N. الشعار لم يتغيّر. قناة الإشعارات الداخلية `com.topadstore.admin/push` اسم داخلي فقط وبقيت كما هي.
+  رابط المتجر الافتراضي `https://fenesiphone.store` (`Session.defaultStore`، متجر جديد غير TopadStore). والإصدارات في GitHub ‏v0.0.N. الشعار لم يتغيّر. قناة الإشعارات الداخلية `com.topadstore.admin/push` اسم داخلي فقط وبقيت كما هي.
 - **قاعدة: الشغل في هذا الريبو فقط.** الريبو القديم `ControlAppAdmin` والخادم `topadstorekw-gif/matjari` (وأي ريبو آخر): لا فتح ولا نسخ ولا قراءة
   ولا تعديل ولا `git pull` إلا بأمر صريح من المالك في نفس المحادثة. لمعرفة واجهة جديدة في الخادم: اسأل المالك.
 - أدوات العمل: Flutter 3.50.2 (نفس نسخة `ios.yml`) تُنزّل خارج الريبو (مثلاً `git clone --depth 1 -b 3.50.2 https://github.com/flutter/flutter.git`)
