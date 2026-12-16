@@ -1,4 +1,4 @@
-# ملاحظات تطبيق إدارة المتجر (Topad Admin)
+# ملاحظات تطبيق إدارة المتجر (فينيسا / Fenesa)
 
 - المالك لا يبرمج: الرد بالعربي وبخطوات بسيطة، commit + push بعد كل ميزة.
 - الخادم (Laravel) في مستودع `topadstorekw-gif/matjari`. واجهات التطبيق تحت `/api/mobile/admin/*`، وهي نفس واجهات لوحة الويب
@@ -7,6 +7,8 @@
 
 ## قواعد المالك (اقرأها أول كل محادثة)
 - الريبو الجديد `topadstorekw-gif/FenesiPosAppAdmin` نسخة كاملة من `ControlAppAdmin` (16 ديسمبر 2026).
+- اسم التطبيق «فينيسا» (Fenesa بالإنجليزي، `app_name`)، البندل `com.fenesa.admin`، الإصدار يبدأ من 0.0.1 (`pubspec.yaml` و`Session.appVersion`)،
+  والإصدارات في GitHub ‏v0.0.N. الشعار لم يتغيّر. قناة الإشعارات الداخلية `com.topadstore.admin/push` اسم داخلي فقط وبقيت كما هي.
 - **قاعدة: الشغل في هذا الريبو فقط.** الريبو القديم `ControlAppAdmin` والخادم `topadstorekw-gif/matjari` (وأي ريبو آخر): لا فتح ولا نسخ ولا قراءة
   ولا تعديل ولا `git pull` إلا بأمر صريح من المالك في نفس المحادثة. لمعرفة واجهة جديدة في الخادم: اسأل المالك.
 - أدوات العمل: Flutter 3.50.2 (نفس نسخة `ios.yml`) تُنزّل خارج الريبو (مثلاً `git clone --depth 1 -b 3.50.2 https://github.com/flutter/flutter.git`)
@@ -16,7 +18,7 @@
 - لا تحذف ميزات أو إصلاحات سابقة، ولا تُرجع شيئاً من قائمة «محذوف بطلب المالك».
 - الأمان: لا كلمات مرور ولا مفاتيح سرية ولا .env في git، لا خدمات خارجية، ولا تذكر بريد/بيانات المالك في أي خدمة خارجية.
 - IPA فقط عند الطلب: `gh workflow run ios.yml -R <الريبو> --ref main -f runner=<r>` على macos-15 و macos-15-intel و macos-26 معاً (سعة macOS في GitHub
-  أحياناً ناقصة)، أول واحد ينجح يُنزّل من releases (`TopadAdmin-unsigned.ipa`) ويُرسل للمالك، والباقي يُلغى. ملف zip فقط عند الطلب.
+  أحياناً ناقصة)، أول واحد ينجح يُنزّل من releases (`Fenesa-unsigned.ipa`) ويُرسل للمالك، والباقي يُلغى. ملف zip فقط عند الطلب.
 - قبل الـ push: `dart format -l 200 lib test` و `flutter analyze` نظيف و `flutter test` كله ناجح.
 
 ## ما نُفِّذ (ديسمبر 2026)

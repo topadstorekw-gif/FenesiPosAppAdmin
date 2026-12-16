@@ -16,7 +16,7 @@ class Session extends ChangeNotifier {
   final AppStorage storage;
 
   static const defaultStore = 'https://topadstore.com';
-  static const appVersion = '1.0.0';
+  static const appVersion = '0.0.1';
 
   bool ready = false;
   Map<String, dynamic>? admin;

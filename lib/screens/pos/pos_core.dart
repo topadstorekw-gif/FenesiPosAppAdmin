@@ -155,7 +155,7 @@ class _PinDialogState extends State<_PinDialog> {
       error = null;
     });
     try {
-      final r = await widget.api.post(Pos.path('pin/login'), {'pin': pin, 'device': 'Topad Admin (iPhone)'});
+      final r = await widget.api.post(Pos.path('pin/login'), {'pin': pin, 'device': 'Fenesa (iPhone)'});
       if (mounted) Navigator.pop(context, r);
     } on ApiException catch (e) {
       HapticFeedback.heavyImpact();

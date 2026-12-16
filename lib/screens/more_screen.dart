@@ -184,7 +184,7 @@ class MoreScreen extends StatelessWidget {
             ),
           ]),
           Center(
-            child: Text('Topad Admin v${Session.appVersion}', style: TextStyle(color: cs.outline, fontSize: 12)),
+            child: Text('${l.t('app_name')} v${Session.appVersion}', style: TextStyle(color: cs.outline, fontSize: 12)),
           ),
         ],
       ),

@@ -36,7 +36,7 @@ class L10n {
   };
 
   static const _strings = <String, List<String>>{
-    'app_name': ['إدارة توب اد ستور', 'TopadStore Admin'],
+    'app_name': ['فينيسا', 'Fenesa'],
     'store_url': ['رابط المتجر', 'Store URL'],
     'gate': ['رابط الدخول السري (إن وُجد)', 'Secret login path (if any)'],
     'gate_hint': ['اتركه فارغاً إن كان الدخول من /admin', 'Leave empty if you sign in at /admin'],

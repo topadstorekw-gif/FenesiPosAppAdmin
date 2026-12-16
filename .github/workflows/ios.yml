@@ -57,7 +57,7 @@ jobs:
           flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
           mkdir -p dist/Payload
           cp -R build/ios/iphoneos/Runner.app dist/Payload/
-          (cd dist && zip -qry TopadAdmin-unsigned.ipa Payload && rm -rf Payload)
+          (cd dist && zip -qry Fenesa-unsigned.ipa Payload && rm -rf Payload)
           ls -lh dist
 
       # ---------- موقّع: يعمل فقط إذا أضفت الشهادة وملف التوزيع في Secrets ----------
@@ -107,12 +107,12 @@ jobs:
             <key>method</key><string>$EXPORT_METHOD</string>
             <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
-            <key>provisioningProfiles</key><dict><key>com.topadstore.admin</key><string>$PROFILE_NAME</string></dict>
+            <key>provisioningProfiles</key><dict><key>com.fenesa.admin</key><string>$PROFILE_NAME</string></dict>
           </dict></plist>
           PLIST
           xcodebuild -exportArchive -archivePath build/Runner.xcarchive \
             -exportOptionsPlist $RUNNER_TEMP/ExportOptions.plist -exportPath build/signed
-          cp build/signed/*.ipa dist/TopadAdmin.ipa
+          cp build/signed/*.ipa dist/Fenesa.ipa
           ls -lh dist
 
       # ---------- رفع تلقائي إلى TestFlight (اختياري) ----------
@@ -125,7 +125,7 @@ jobs:
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           echo "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
-          xcrun altool --upload-app -t ios -f dist/TopadAdmin.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -t ios -f dist/Fenesa.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
       - name: Clean up secrets
         if: always()
@@ -135,7 +135,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TopadAdmin-ipa-${{ github.run_number }}
+          name: Fenesa-ipa-${{ github.run_number }}
           path: dist/*.ipa
           retention-days: 30
 
@@ -143,13 +143,13 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: Topad Admin ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.0.{0}', github.run_number) }}
+          name: Fenesa ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.0.{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           files: dist/*.ipa
           generate_release_notes: true
           body: |
-            ملف IPA لتطبيق إدارة متجر TopadStore على الآيفون.
-            - TopadAdmin-unsigned.ipa: ثبّته عبر Sideloadly أو AltStore بحساب Apple ID (الإشعارات تحتاج حساب مطوّر).
-            - TopadAdmin.ipa (إن وُجد): نسخة موقّعة بحساب Apple Developer.
+            ملف IPA لتطبيق فينيسا على الآيفون.
+            - Fenesa-unsigned.ipa: ثبّته عبر Sideloadly أو AltStore بحساب Apple ID (الإشعارات تحتاج حساب مطوّر).
+            - Fenesa.ipa (إن وُجد): نسخة موقّعة بحساب Apple Developer.

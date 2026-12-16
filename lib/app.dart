@@ -16,7 +16,7 @@ class AdminApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
     return MaterialApp(
-      title: 'TopadStore Admin',
+      title: 'Fenesa',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       scaffoldMessengerKey: messengerKey,
