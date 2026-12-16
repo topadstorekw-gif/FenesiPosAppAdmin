@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:control_app_admin/screens/catalog/categories_screen.dart';
+import 'package:control_app_admin/screens/catalog/product_images.dart';
 import 'package:control_app_admin/screens/pos/expenses_screen.dart';
 import 'package:control_app_admin/screens/pos/pos_settings_screen.dart';
 import 'package:control_app_admin/screens/pos/reports_screen.dart';
@@ -202,5 +205,70 @@ void main() {
     expect(b['name_en'], 'Chargers');
     expect(b['slug'], 'chargers');
     expect(b['parent_id'], 2);
+  });
+
+  testWidgets('الأقسام: رفع صورة القسم ← media_id، وحذفها ← remove_image', (t) async {
+    await phone(t);
+    final env = TestEnv(role: 'owner');
+    mediaDevicePicker = (_) async => [
+      (Uint8List.fromList([1, 2]), 'c.jpg'),
+    ];
+    MediaPrefs.lastFolder = null;
+    addTearDown(() => mediaDevicePicker = null);
+    env.server
+      ..on(
+        'GET',
+        '/api/mobile/admin/categories',
+        (_) => {
+          'categories': [
+            {'id': 5, 'name_ar': 'شواحن', 'image': 'https://example.test/c.jpg', 'is_active': true},
+          ],
+        },
+      )
+      ..on(
+        'GET',
+        '/api/mobile/admin/media',
+        (_) => {
+          'folders': [],
+          'files': [],
+          'all_folders': [
+            {'id': 7, 'parent_id': null, 'name': 'أقسام'},
+          ],
+        },
+      )
+      ..on(
+        'POST',
+        '/api/mobile/admin/media',
+        (_) => {
+          'file': {'id': 88, 'url': 'https://example.test/n.jpg'},
+        },
+      )
+      ..on('POST', '/api/mobile/admin/categories', (_) => {'message': 'تم'})
+      ..on('POST', '/api/mobile/admin/categories/5', (_) => {'message': 'تم'});
+    await t.pumpWidget(env.wrap(const CategoriesScreen()));
+    await t.pumpAndSettle();
+    // قسم جديد: صورة من الجوال ← المجلد ← رفع
+    await t.tap(find.byType(FloatingActionButton));
+    await t.pumpAndSettle();
+    expect(find.text('إضافة صورة للقسم'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'الاسم بالعربي'), 'سماعات');
+    await tap(t, find.byKey(const Key('cat_image')));
+    await tap(t, find.byKey(const Key('img_gallery')));
+    await tap(t, find.byKey(const Key('folder_7')));
+    await tap(t, find.byKey(const Key('folder_pick')));
+    expect(find.text('صورة القسم (اضغط للتغيير)'), findsOneWidget);
+    await tap(t, find.text('حفظ').last);
+    final b = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/categories').single);
+    expect(b['name_ar'], 'سماعات');
+    expect(b['media_id'], 88);
+    // قسم موجود: حذف الصورة
+    await t.tap(find.textContaining('شواحن').first);
+    await t.pumpAndSettle();
+    await tap(t, find.byKey(const Key('cat_image')));
+    await tap(t, find.byKey(const Key('img_delete')));
+    await tap(t, find.text('حفظ').last);
+    final e = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/categories/5').single);
+    expect(e['remove_image'], true);
+    expect(e.containsKey('media_id'), false);
   });
 }
