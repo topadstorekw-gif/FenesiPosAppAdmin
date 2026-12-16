@@ -1,8 +1,8 @@
-# Topad Admin — تطبيق إدارة متجر TopadStore للآيفون
+# فينيسا (Fenesa) — تطبيق إدارة متجر TopadStore للآيفون
 
 تطبيق iPhone احترافي (Flutter) لإدارة متجر **TopadStore** بدل لوحة تحكم الويب، بالعربية والإنجليزية مع دعم كامل للاتجاه من اليمين لليسار (RTL)، ويعمل على كل مقاسات الآيفون (من iPhone SE حتى Pro Max) والوضع الداكن.
 
-> **Bundle ID:** `com.topadstore.admin` · **iOS 15+** · **Flutter 3.50.2**
+> **Bundle ID:** `com.fenesa.admin` · **الإصدار 0.0.1** · **iOS 15+** · **Flutter 3.50.2**
 
 ---
 
@@ -97,14 +97,14 @@ flutter run           # على محاكي أو جهاز (يحتاج Mac + Xcode)
 يبني **GitHub Actions** (`.github/workflows/ios.yml`) التطبيق تلقائياً على Mac مع كل تحديث:
 
 1. أسهل طريقة: صفحة **[Releases](../../releases/latest)** — كل تحديث على `main` ينشر نسخة جديدة فيها ملف IPA.
-2. أو من تبويب **Actions** ← آخر تشغيل لـ «iOS build (IPA)» ← حمّل `TopadAdmin-ipa-N` من Artifacts.
+2. أو من تبويب **Actions** ← آخر تشغيل لـ «iOS build (IPA)» ← حمّل `Fenesa-ipa-N` من Artifacts.
 
-### أ) بدون حساب مطوّر — `TopadAdmin-unsigned.ipa`
+### أ) بدون حساب مطوّر — `Fenesa-unsigned.ipa`
 ثبّتها عبر **Sideloadly** أو **AltStore** بحساب Apple ID العادي (تحتاج إعادة توقيع كل 7 أيام).
 ⚠️ إشعارات APNs **لا تعمل** بهذه الطريقة (Apple لا تسمح بها للحسابات المجانية)؛ باقي التطبيق يعمل كاملاً.
 
-### ب) بحساب Apple Developer ($99/سنة) — `TopadAdmin.ipa` موقّعة + TestFlight
-1. في developer.apple.com أنشئ App ID بالمعرف `com.topadstore.admin` وفعّل **Push Notifications**.
+### ب) بحساب Apple Developer ($99/سنة) — `Fenesa.ipa` موقّعة + TestFlight
+1. في developer.apple.com أنشئ App ID بالمعرف `com.fenesa.admin` وفعّل **Push Notifications**.
 2. أنشئ شهادة **Apple Distribution** (صدّرها ‎.p12‎) وملف **App Store** (أو Ad Hoc) للتطبيق.
 3. في المستودع: Settings ← Secrets and variables ← Actions، أضف:
 
@@ -124,7 +124,7 @@ flutter run           # على محاكي أو جهاز (يحتاج Mac + Xcode)
 ## تفعيل إشعارات الآيفون (APNs)
 
 1. developer.apple.com ← Keys ← **+** ← فعّل *Apple Push Notifications service* ← حمّل ملف `AuthKey_XXXX.p8` (مرة واحدة فقط) واحفظ **Key ID** و**Team ID**.
-2. في التطبيق (كمالك): **المزيد ← الإشعارات ← إعداد APNs**: الصق محتوى ملف ‎.p8‎ و Key ID و Team ID، والمعرّف `com.topadstore.admin`، ثم فعّل. (يُحفظ المفتاح مشفّراً في قاعدة بيانات المتجر.)
+2. في التطبيق (كمالك): **المزيد ← الإشعارات ← إعداد APNs**: الصق محتوى ملف ‎.p8‎ و Key ID و Team ID، والمعرّف `com.fenesa.admin`، ثم فعّل. (يُحفظ المفتاح مشفّراً في قاعدة بيانات المتجر.)
    - أو بدلاً من ذلك في `.env` على السيرفر: `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`, `APNS_KEY_PATH`.
 3. اسمح بالإشعارات في التطبيق واضغط «إرسال إشعار تجريبي».
 
@@ -145,4 +145,4 @@ flutter test
 
 ## English summary
 
-**Topad Admin** is a Flutter iPhone app for managing the TopadStore Laravel shop: dashboard & charts, orders (status changes with customer notification, edit, invoice), products & stock adjustments, customers, reviews, store open/close & maintenance mode, shipping, payments, mail, security, customer push campaigns, live activity, backups and system updates. Fully bilingual (Arabic RTL / English), role-aware (owner / manager / staff), HTTPS-only with Keychain-stored bearer tokens. Native APNs push (new order, order status/update, low stock, new review) with deep links. Backend endpoints live under `/api/mobile` and reuse the exact admin API of the web dashboard, so both stay in sync. IPA builds are produced by GitHub Actions (unsigned for sideloading, or signed + TestFlight when signing secrets are configured).
+**Fenesa** is a Flutter iPhone app for managing the TopadStore Laravel shop: dashboard & charts, orders (status changes with customer notification, edit, invoice), products & stock adjustments, customers, reviews, store open/close & maintenance mode, shipping, payments, mail, security, customer push campaigns, live activity, backups and system updates. Fully bilingual (Arabic RTL / English), role-aware (owner / manager / staff), HTTPS-only with Keychain-stored bearer tokens. Native APNs push (new order, order status/update, low stock, new review) with deep links. Backend endpoints live under `/api/mobile` and reuse the exact admin API of the web dashboard, so both stay in sync. IPA builds are produced by GitHub Actions (unsigned for sideloading, or signed + TestFlight when signing secrets are configured).
