@@ -175,7 +175,8 @@ class ApiClient {
       fields: err is Map && err['fields'] is Map ? Map<String, dynamic>.from(err['fields'] as Map) : null,
     );
     if (res.statusCode == 401 && token != null && !path.startsWith('auth/')) onUnauthorized?.call();
-    if (res.statusCode == 403 && ex.code == 'dev_locked') onDevLocked?.call(err is Map ? err['section']?.toString() : null);
+    // cashier_only / cashier_forbidden: حساب الكاشير خارج صلاحياته ← نفس رسالة القسم المقفول
+    if (res.statusCode == 403 && (ex.code == 'dev_locked' || ex.code == 'cashier_only' || ex.code == 'cashier_forbidden')) onDevLocked?.call(err is Map ? err['section']?.toString() : null);
     throw ex;
   }
 

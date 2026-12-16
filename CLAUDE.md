@@ -165,6 +165,14 @@
   - صورة القسم (طلب المالك): مربع `cat_image` في نافذة القسم ← `chooseImageSource` + `obtainMedia` (تصوير / من الصور / من المكتبة) ← `media_id`،
     والحذف ← `remove_image: true` (الخادم CategoryController::pickImage). بدون تغيير = لا يُرسل شيء فتبقى الصورة.
   - العلامات: «الاسم بالإنجليزي» مخفي بطلب المالك (`UiFlags.brandNameEn = false`). الخادم يطلب `name`: الفاضي يُرسل = الاسم العربي، والقديم يُرسل كما هو.
+  - **حساب الكاشير في التطبيق (طلب المالك، الخادم FenesiPos 633f128 — يحتاج «حدّث المتجر»):** الدخول بحساب الكاشير من اللوحة (بدون رمز بريد).
+    `auth/login` و`auth/me` فيهما `pos` = {user{id,name,role,role_label}, pages[], can{see_cost, void, override, returns, collect, delete}} ← `Session.pos`
+    (يُحفظ `pos_json` للعمل بدون إنترنت، ويتحدث مع me عند الرجوع للتطبيق). `Session.cashier` (role=cashier) ← `CashierShell` (`screens/cashier_shell.dart`) بدل HomeShell:
+    تبويبات بيع/الفواتير/العملاء حسب pages + «المزيد» (`CashierMoreScreen`: البحث الشامل إن سُمح، المظهر، اللغة، الخروج)، بدون رئيسية/مزامنة/إشعارات.
+    `Session.locked()` للكاشير: كل شيء مقفول عدا `pos:<page>` من pages (المطوّر لا يتجاوزه)؛ `Session.posCan(key)` (غير الكاشير = true).
+    صفحة الفاتورة: «إلغاء الفاتورة» لـ can.void فقط (المشرف)، المرتجع can.returns، التحصيل can.collect، والحذف للمالك (مع حراسة داخل _void/_return).
+    403 `cashier_only`/`cashier_forbidden` ← مثل dev_locked (الرسالة والرجوع). التكلفة/الربح يخفيها الخادم للكاشير. اختبارات `test/cashier_test.dart`.
+  - السلايدر والصفحات والفوتر مخفية من المزيد (`UiFlags.storeDesign = false`) لأنها انحذفت من لوحة الويب والمتجر متوقف — الشاشات باقية في الكود.
 
 ## غير موجود في التطبيق (لوحة الويب فقط)
 إدارة مكتبة الوسائط (حذف/إعادة تسمية) وإضافة شرائح جديدة للسلايدر (رفع صور المنتج موجود)، أقسام الصفحة الرئيسية، محتوى الصفحات (المحرر).

@@ -6,6 +6,7 @@ import 'core/nav.dart';
 import 'core/push.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'screens/cashier_shell.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 
@@ -32,7 +33,10 @@ class AdminApp extends StatelessWidget {
       home: !s.ready
           ? const _Splash()
           : s.signedIn
-          ? HomeShell(key: ValueKey('home-${s.admin?['id']}'))
+          // حساب الكاشير: واجهة نقطة البيع فقط (CashierShell)
+          ? s.cashier
+                ? CashierShell(key: ValueKey('cashier-${s.admin?['id']}'))
+                : HomeShell(key: ValueKey('home-${s.admin?['id']}'))
           : const LoginScreen(),
     );
   }

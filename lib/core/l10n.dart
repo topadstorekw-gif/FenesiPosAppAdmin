@@ -220,6 +220,7 @@ class L10n {
     'developer': ['المطوّر: أقسام اللوحة', 'Developer: sections'],
     'role_manager': ['مدير', 'Manager'],
     'role_staff': ['موظف', 'Staff'],
+    'role_cashier': ['كاشير', 'Cashier'],
   };
 }
 

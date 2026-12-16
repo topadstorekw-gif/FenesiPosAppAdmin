@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/locks.dart';
 import '../../core/nav.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
@@ -308,7 +309,10 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with Loader {
 
   @override
   Widget build(BuildContext context) {
-    final owner = context.watch<Session>().role == 'owner';
+    final me = context.watch<Session>();
+    final owner = me.role == 'owner';
+    // الكاشير: الإلغاء/المرتجع/التحصيل حسب صلاحياته من الخادم (pos.can)
+    final canVoid = me.posCan('void'), canReturn = me.posCan('returns'), canCollect = me.posCan('collect');
     final s = sale;
     final voided = s['status'] == 'void';
     final due = n(s['due']);
@@ -333,8 +337,8 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with Loader {
                 const PopupMenuItem(value: 'share', child: Text('مشاركة PDF')),
                 const PopupMenuItem(value: 'wa', child: Text('إرسال واتساب')),
                 if (s['receipt_url'] != null) const PopupMenuItem(value: 'link', child: Text('فتح رابط الإيصال')),
-                if (!voided) const PopupMenuItem(value: 'return', child: Text('مرتجع')),
-                if (!voided) const PopupMenuItem(value: 'void', child: Text('إلغاء الفاتورة')),
+                if (!voided && canReturn) const PopupMenuItem(value: 'return', child: Text('مرتجع')),
+                if (!voided && canVoid) const PopupMenuItem(value: 'void', child: Text('إلغاء الفاتورة')),
                 if (owner)
                   const PopupMenuItem(
                     value: 'delete',
@@ -452,9 +456,9 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with Loader {
                   _QuickAction(key: const Key('qa_print'), icon: Icons.print_rounded, label: 'طباعة', color: Brand.navy2, onTap: () => salePdf(context, widget.id, '${s['number']}', print: true)),
                   _QuickAction(key: const Key('qa_wa'), icon: Icons.chat_rounded, label: 'واتساب', color: const Color(0xFF1DA851), onTap: _whatsapp),
                   _QuickAction(key: const Key('qa_share'), icon: Icons.ios_share_rounded, label: 'مشاركة', color: Brand.teal, onTap: () => salePdf(context, widget.id, '${s['number']}')),
-                  if (due > 0 && !voided)
+                  if (due > 0 && !voided && canCollect)
                     _QuickAction(key: const Key('collect_btn'), icon: Icons.payments_rounded, label: 'تحصيل', color: Brand.green, onTap: _collect)
-                  else if (!voided)
+                  else if (!voided && canReturn && due <= 0)
                     _QuickAction(key: const Key('qa_return'), icon: Icons.assignment_return_rounded, label: 'مرتجع', color: Brand.amber, onTap: _return),
                 ],
               ),
@@ -638,6 +642,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with Loader {
   }
 
   Future<void> _void() async {
+    if (!context.read<Session>().posCan('void')) return toast(Locks.message, error: true);
     final reason = await promptText(context, 'سبب إلغاء الفاتورة', hint: '3 أحرف على الأقل');
     if (reason == null || !mounted) return;
     _apply(await Pos.run(context, Pos.post(context, 'sales/${widget.id}/void', {'reason': reason})));
@@ -672,6 +677,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with Loader {
   }
 
   Future<void> _return() async {
+    if (!context.read<Session>().posCan('returns')) return toast(Locks.message, error: true);
     final items = listOf(sale['items']).where((i) => n(i['qty']) - n(i['returned_qty']) > 0).toList();
     if (items.isEmpty) {
       toast('لا توجد كميات للإرجاع.', error: true);

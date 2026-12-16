@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -40,8 +41,29 @@ class Session extends ChangeNotifier {
   /// حساب المطوّر يرى كل شيء ويتجاهل locks
   bool get developer => admin?['developer'] == true;
 
+  /// حساب الكاشير (role=cashier): نقطة البيع فقط، والصلاحيات من الخادم (login/me ← pos)
+  bool get cashier => role == 'cashier';
+
+  /// صلاحيات الكاشير من الخادم: {user, pages[], can{see_cost, void, override, returns, collect, delete}}؛ null لغير الكاشير
+  Map<String, dynamic>? pos;
+
+  /// صفحات نقطة البيع المسموحة للكاشير (sell sales customers search …)
+  List<String> get posPages => pos?['pages'] is List ? (pos!['pages'] as List).map((e) => e.toString()).toList() : const [];
+
+  /// صلاحية في نقطة البيع: غير الكاشير ← الخادم يقرر (true)، والكاشير ← pos.can فقط
+  bool posCan(String key) {
+    if (!cashier) return true;
+    final c = pos?['can'];
+    return c is Map && c[key] == true;
+  }
+
   /// القسم مقفول؟ صفحة نقطة البيع (pos:x) مقفولة أيضاً إذا كانت نقطة البيع كلها (pos) مقفولة
+  /// الكاشير: كل شيء مقفول عدا صفحات pos.pages (والمطوّر لا يتجاوز هذا)
   bool locked(String key) {
+    if (cashier) {
+      if (key.startsWith('pos:') && locks.contains(key)) return true;
+      return !(key.startsWith('pos:') && posPages.contains(key.substring(4)));
+    }
     if (developer || locks.isEmpty) return false;
     if (locks.contains(key)) return true;
     return key.startsWith('pos:') && locks.contains('pos');
@@ -92,6 +114,7 @@ class Session extends ChangeNotifier {
           admin = {'name': await storage.read('admin_name') ?? '', 'role': await storage.read('admin_role') ?? 'staff', 'developer': await storage.read('admin_dev') == '1'};
           permissions = _cachedPerms(await storage.read('admin_role') ?? 'staff');
           locks = (await storage.read('locks') ?? '').split(',').where((e) => e.isNotEmpty).toList();
+          pos = _decodePos(await storage.read('pos_json'));
         }
       }
     }
@@ -165,6 +188,8 @@ class Session extends ChangeNotifier {
     storage.write('admin_role', admin?['role']?.toString());
     storage.write('admin_dev', developer ? '1' : '0');
     storage.write('locks', locks.join(','));
+    pos = res['pos'] is Map ? Map<String, dynamic>.from(res['pos'] as Map) : null;
+    storage.write('pos_json', pos == null ? null : jsonEncode(pos));
   }
 
   Future<void> refreshMe() async {
@@ -195,10 +220,23 @@ class Session extends ChangeNotifier {
     admin = null;
     permissions = {};
     locks = [];
+    pos = null;
+    await storage.write('pos_json', null);
     await storage.writeSecret('token', null);
   }
 
+  static Map<String, dynamic>? _decodePos(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final v = jsonDecode(raw);
+      return v is Map ? Map<String, dynamic>.from(v) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Map<String, dynamic> _cachedPerms(String role) {
+    if (role == 'cashier') return {'role': 'cashier', 'pos_only': true};
     final manage = role == 'owner' || role == 'manager';
     return {
       'role': role,

@@ -143,8 +143,8 @@ class MoreScreen extends StatelessWidget {
             // عنوان «المتجر والمحتوى» انشال مثل لوحة الويب، وأزراره هنا
             tile(Icons.category_rounded, 'categories', const CategoriesScreen(), color: Brand.green),
             tile(Icons.workspace_premium_rounded, 'brands', const BrandsScreen(), color: Brand.amber),
-            tile(Icons.view_carousel_rounded, 'home_slider', const SliderScreen(), color: Brand.teal),
-            tile(Icons.web_rounded, 'pages_footer', const PagesScreen(), color: Brand.slate),
+            tile(Icons.view_carousel_rounded, 'home_slider', const SliderScreen(), show: UiFlags.storeDesign, color: Brand.teal),
+            tile(Icons.web_rounded, 'pages_footer', const PagesScreen(), show: UiFlags.storeDesign, color: Brand.slate),
           ]),
           // قسم التسويق مخفي بطلب المالك (UiFlags.marketing)
           if (UiFlags.marketing)
