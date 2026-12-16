@@ -731,7 +731,7 @@ void main() {
     expect(find.textContaining('تحديث الآن'), findsOneWidget);
   });
 
-  testWidgets('التحرير السريع للمنتج مع SKU', (t) async {
+  testWidgets('التحرير السريع: SKU مخفي ولا يُرسل (يبقى كما هو)', (t) async {
     await phone(t);
     final env = TestEnv(role: 'owner');
     env.server
@@ -753,10 +753,10 @@ void main() {
     await t.tap(find.byKey(const Key('quick_8')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('quick_stock')), '10');
-    await t.enterText(find.widgetWithText(TextField, 'SKU'), 'HP-2');
+    expect(find.byKey(const Key('quick_sku')), findsNothing);
     await tap(t, find.byKey(const Key('quick_save')));
     final b = env.server.bodyOf(env.server.calls('PATCH', '/api/mobile/admin/products/8/quick').single);
-    expect(b, {'price': 12.0, 'sale_price': 9.0, 'cost': '', 'stock_qty': 10, 'sku': 'HP-2'});
+    expect(b, {'price': 12.0, 'sale_price': 9.0, 'cost': '', 'stock_qty': 10});
   });
 
   testWidgets('التحرير السريع: مسح التكلفة يُرسل فارغاً، والأرقام العربية تتحوّل', (t) async {
@@ -920,7 +920,7 @@ void main() {
     expect(b['cost'], '7.5');
   });
 
-  testWidgets('منتج جديد: مسح SKU بالكاميرا', (t) async {
+  testWidgets('منتج جديد: الباركود بالكاميرا، والمطلوب الاسم والسعر والكمية فقط (SKU مخفي)', (t) async {
     await phone(t);
     final env = TestEnv(role: 'owner');
     productSkuScanner = (_) async => '6901234567890';
@@ -938,8 +938,75 @@ void main() {
       );
     await t.pumpWidget(env.wrap(const ProductEditScreen()));
     await t.pumpAndSettle();
-    await tap(t, find.byKey(const Key('pe_sku_scan')));
+    expect(find.byKey(const Key('pe_sku')), findsNothing);
+    expect(find.byKey(const Key('pe_name_en')), findsNothing);
+    expect(find.byKey(const Key('pe_sale_price')), findsNothing);
+    // بدون الحقول المطلوبة لا يُحفظ
+    await tap(t, find.byKey(const Key('pe_save')));
+    expect(env.server.calls('POST', '/api/mobile/admin/products'), isEmpty);
+    await t.enterText(find.byKey(const Key('pe_name_ar')), 'شاحن');
+    await t.enterText(find.byKey(const Key('pe_price')), '5');
+    await t.enterText(find.byKey(const Key('pe_stock_qty')), '3');
+    await tap(t, find.byKey(const Key('pe_barcode_scan')));
     expect(find.text('6901234567890'), findsOneWidget);
+    await tap(t, find.byKey(const Key('pe_track_serial')));
+    await tap(t, find.byKey(const Key('pe_save')));
+    final b = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/products').single);
+    expect(b['name_ar'], 'شاحن');
+    expect(b['barcode'], '6901234567890');
+    expect(b['track_serial'], true);
+    expect(b.containsKey('slug'), false);
+  });
+
+  testWidgets('تعديل منتج: الحقول المخفية تُرسل كما جاءت (لا تنمسح)', (t) async {
+    await phone(t);
+    final env = TestEnv(role: 'owner');
+    env.server
+      ..on('GET', '/api/mobile/admin/categories', (_) => {'categories': []})
+      ..on('GET', '/api/mobile/admin/brands', (_) => {'brands': []})
+      ..on(
+        'POST',
+        '/api/mobile/admin/products/5',
+        (_) => {
+          'message': 'تم',
+          'product': {'id': 5},
+        },
+      );
+    const old = {
+      'id': 5,
+      'slug': 'case',
+      'name_ar': 'كفر',
+      'name_en': 'Case',
+      'short_description': 'قصير',
+      'description': '<p>وصف</p>',
+      'highlights': ['أ'],
+      'specs': [
+        {'k': 'اللون', 'v': 'أسود'},
+      ],
+      'meta_title': 'T',
+      'meta_description': 'D',
+      'price': 10,
+      'sale_price': 8,
+      'sku': 'C-1',
+      'stock_qty': 3,
+      'weight_kg': 0.2,
+      'is_visible': false,
+      'is_featured': true,
+      'images': [],
+    };
+    await t.pumpWidget(env.wrap(const ProductEditScreen(product: old)));
+    await t.pumpAndSettle();
+    await tap(t, find.byKey(const Key('pe_save')));
+    final b = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/products/5').single);
+    for (final k in ['slug', 'name_en', 'short_description', 'description', 'meta_title', 'meta_description', 'sku', 'is_visible', 'is_featured']) {
+      expect('${b[k]}', '${old[k]}', reason: k);
+    }
+    expect(b['highlights'], ['أ']);
+    expect(b['specs'], [
+      {'k': 'اللون', 'v': 'أسود'},
+    ]);
+    expect(b['sale_price'], '8');
+    expect(b['weight_kg'], '0.2');
   });
 
   testWidgets('تحرير المنتج: الموظف لا يرى التكلفة', (t) async {

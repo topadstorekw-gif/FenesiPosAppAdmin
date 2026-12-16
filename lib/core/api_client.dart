@@ -32,6 +32,9 @@ class ApiClient {
   String lang = 'ar';
   void Function()? onUnauthorized;
 
+  /// 403 code=dev_locked: القسم مقفول من حساب المطوّر (section = مفتاح القسم)
+  void Function(String? section)? onDevLocked;
+
   /// رؤوس إضافية (مثل X-POS-User لجلسة الكاشير في نقطة البيع)
   final Map<String, String> extraHeaders = {};
 
@@ -172,6 +175,7 @@ class ApiClient {
       fields: err is Map && err['fields'] is Map ? Map<String, dynamic>.from(err['fields'] as Map) : null,
     );
     if (res.statusCode == 401 && token != null && !path.startsWith('auth/')) onUnauthorized?.call();
+    if (res.statusCode == 403 && ex.code == 'dev_locked') onDevLocked?.call(err is Map ? err['section']?.toString() : null);
     throw ex;
   }
 

@@ -10,6 +10,7 @@ import 'theme.dart';
 class Session extends ChangeNotifier {
   Session({required this.api, required this.storage}) {
     api.onUnauthorized = () => expire();
+    api.onDevLocked = _devLocked;
   }
 
   final ApiClient api;
@@ -32,6 +33,32 @@ class Session extends ChangeNotifier {
   bool get signedIn => api.token != null && admin != null;
   String get role => (admin?['role'] ?? 'staff').toString();
   bool can(String perm) => permissions[perm] == true;
+
+  /// الأقسام المقفولة من حساب المطوّر (auth/me ← locks)؛ [] = كل شيء مفعّل
+  List<String> locks = [];
+
+  /// حساب المطوّر يرى كل شيء ويتجاهل locks
+  bool get developer => admin?['developer'] == true;
+
+  /// القسم مقفول؟ صفحة نقطة البيع (pos:x) مقفولة أيضاً إذا كانت نقطة البيع كلها (pos) مقفولة
+  bool locked(String key) {
+    if (developer || locks.isEmpty) return false;
+    if (locks.contains(key)) return true;
+    return key.startsWith('pos:') && locks.contains('pos');
+  }
+
+  /// 403 dev_locked من الخادم: نخفي القسم فوراً ثم نعيد قراءة me (بدون تسجيل خروج)
+  /// يزيد مع كل رد dev_locked من الخادم (HomeShell يعرض الرسالة ويرجع للرئيسية)
+  int devLockHits = 0;
+
+  void _devLocked(String? section) {
+    devLockHits++;
+    if (section != null && section.isNotEmpty && !locks.contains(section)) {
+      locks = [...locks, section];
+    }
+    notifyListeners();
+    refreshMe().catchError((_) {});
+  }
 
   Future<void> load() async {
     storeUrl = await storage.read('store_url') ?? defaultStore;
@@ -62,8 +89,9 @@ class Session extends ChangeNotifier {
           await _clear();
         } else {
           // بدون إنترنت: نفتح بالبيانات المحفوظة ونعيد المحاولة لاحقاً
-          admin = {'name': await storage.read('admin_name') ?? '', 'role': await storage.read('admin_role') ?? 'staff'};
+          admin = {'name': await storage.read('admin_name') ?? '', 'role': await storage.read('admin_role') ?? 'staff', 'developer': await storage.read('admin_dev') == '1'};
           permissions = _cachedPerms(await storage.read('admin_role') ?? 'staff');
+          locks = (await storage.read('locks') ?? '').split(',').where((e) => e.isNotEmpty).toList();
         }
       }
     }
@@ -132,8 +160,11 @@ class Session extends ChangeNotifier {
   void _setAdmin(Map<String, dynamic> res) {
     admin = Map<String, dynamic>.from(res['admin'] as Map);
     permissions = Map<String, dynamic>.from((res['permissions'] ?? {}) as Map);
+    locks = res['locks'] is List ? (res['locks'] as List).map((e) => e.toString()).toList() : [];
     storage.write('admin_name', admin?['name']?.toString());
     storage.write('admin_role', admin?['role']?.toString());
+    storage.write('admin_dev', developer ? '1' : '0');
+    storage.write('locks', locks.join(','));
   }
 
   Future<void> refreshMe() async {
@@ -163,6 +194,7 @@ class Session extends ChangeNotifier {
 
     admin = null;
     permissions = {};
+    locks = [];
     await storage.writeSecret('token', null);
   }
 

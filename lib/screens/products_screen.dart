@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/ui_flags.dart';
 import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
@@ -246,7 +247,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ('hidden', context.tr('hidden'), null),
               if (seesCost) ('has_cost', context.l.isAr ? 'فيها تكلفة' : 'Has cost', null),
               if (seesCost) ('no_cost', context.l.isAr ? 'بدون تكلفة' : 'No cost', null),
-              ('no_desc', context.l.isAr ? 'بدون وصف بحث' : 'No SEO description', null),
+              if (UiFlags.seo) ('no_desc', context.l.isAr ? 'بدون وصف بحث' : 'No SEO description', null),
             ],
             onChanged: (v) {
               setState(() => filter = v);
@@ -392,7 +393,7 @@ class _ProductTile extends StatelessWidget {
                       ],
                     ),
                     // بدون وصف مختصر ولا وصف جوجل (no_desc من الخادم)
-                    if (p['no_desc'] == true)
+                    if (UiFlags.seo && p['no_desc'] == true)
                       Padding(
                         key: Key('no_desc_${p['id']}'),
                         padding: const EdgeInsets.only(top: 2),
@@ -488,21 +489,23 @@ Future<bool> showQuickEdit(BuildContext context, Map<String, dynamic> p) async {
             f(sale, ar ? 'سعر الخصم (اختياري)' : 'Sale price (optional)'),
             f(cost, ar ? 'التكلفة (اختياري)' : 'Cost (optional)'),
             f(stock, ar ? 'الكمية' : 'Quantity', decimal: false, key: const Key('quick_stock')),
-            f(
-              sku,
-              'SKU',
-              text: true,
-              key: const Key('quick_sku'),
-              suffix: IconButton(
-                key: const Key('quick_sku_scan'),
-                tooltip: ar ? 'مسح بالكاميرا' : 'Scan',
-                icon: const Icon(Icons.qr_code_scanner_rounded),
-                onPressed: () async {
-                  final v = await (productSkuScanner ?? (ctx) => scanCode(ctx, title: 'امسح باركود المنتج'))(c);
-                  if (v != null && v.isNotEmpty) sku.text = v;
-                },
+            // SKU مخفي بطلب المالك (لا يُرسل فيبقى كما هو)
+            if (UiFlags.sku)
+              f(
+                sku,
+                'SKU',
+                text: true,
+                key: const Key('quick_sku'),
+                suffix: IconButton(
+                  key: const Key('quick_sku_scan'),
+                  tooltip: ar ? 'مسح بالكاميرا' : 'Scan',
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  onPressed: () async {
+                    final v = await (productSkuScanner ?? (ctx) => scanCode(ctx, title: 'امسح باركود المنتج'))(c);
+                    if (v != null && v.isNotEmpty) sku.text = v;
+                  },
+                ),
               ),
-            ),
             FilledButton(key: const Key('quick_save'), onPressed: () => Navigator.pop(c, true), child: Text(c.tr('save'))),
           ],
         ),
@@ -510,7 +513,7 @@ Future<bool> showQuickEdit(BuildContext context, Map<String, dynamic> p) async {
     },
   );
   if (ok != true || !context.mounted) return false;
-  if (sku.text.trim().isEmpty && s(p['sku']).isNotEmpty) {
+  if (UiFlags.sku && sku.text.trim().isEmpty && s(p['sku']).isNotEmpty) {
     toast(ar ? 'لا يمكن مسح SKU — اكتب رمزاً جديداً بدلاً منه.' : 'SKU can\'t be cleared — enter a new one instead.', error: true);
     return false;
   }
@@ -522,7 +525,7 @@ Future<bool> showQuickEdit(BuildContext context, Map<String, dynamic> p) async {
       // فارغ = مسح التكلفة (الخادم يحوّل '' إلى null)
       'cost': cost.text.trim().isEmpty ? '' : d(cost),
       'stock_qty': int.tryParse(stock.text.trim()),
-      'sku': sku.text.trim(),
+      if (UiFlags.sku) 'sku': sku.text.trim(),
     }),
   );
   return r != null;
@@ -883,7 +886,22 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   @override
   void initState() {
     super.initState();
-    for (final k in ['name_ar', 'name_en', 'price', 'sale_price', 'sku', 'stock_qty', 'low_stock_threshold', 'weight_kg', 'short_description', 'meta_title', 'meta_description', 'warranty_months']) {
+    // كل الحقول (حتى المخفية) تُحمَّل وتُرسل كما جاءت من الخادم حتى لا تنمسح بيانات المنتجات القديمة
+    for (final k in [
+      'name_ar',
+      'name_en',
+      'price',
+      'sale_price',
+      'sku',
+      'barcode',
+      'stock_qty',
+      'low_stock_threshold',
+      'weight_kg',
+      'short_description',
+      'meta_title',
+      'meta_description',
+      'warranty_months',
+    ]) {
       c(k);
     }
     // تكلفة الشراء: للمالك والمدير فقط (الخادم يخفيها عن الموظف)
@@ -927,38 +945,83 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     }
   }
 
+  Future<void> _genBarcode() async {
+    try {
+      final r = await apiOf(context).get('admin/systempos/barcode/new');
+      if (mounted && r['barcode'] != null) setState(() => f['barcode']!.text = r['barcode'].toString());
+    } on ApiException catch (e) {
+      toast(e.message, error: true);
+    }
+  }
+
+  /// محرر مختصر مثل لوحة الويب (طلب المالك): المطلوب الاسم والسعر والكمية فقط، وكل شيء ثاني اختياري.
+  /// مخفي (يُرسل كما هو): الاسم الإنجليزي، الوصف المختصر، سعر الخصم، الوزن، SKU، الحالة، SEO، الوصف والمواصفات والمنتج الخارق.
   @override
   Widget build(BuildContext context) {
     final ar = context.l.isAr;
-    Widget field(String k, String label, {bool req = false, TextInputType? kb, int lines = 1, TextDirection? dir, Widget? suffix}) => Padding(
+    final cs = Theme.of(context).colorScheme;
+    // خط 16 على الأقل حتى لا يكبّر سفاري/الآيفون الشاشة عند الكتابة
+    const inputStyle = TextStyle(fontSize: 16);
+    Widget label(String text, bool req) => Text.rich(
+      TextSpan(
+        text: text,
+        children: [
+          if (req)
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w800),
+            ),
+        ],
+      ),
+    );
+    Widget field(String k, String text, {bool req = false, TextInputType? kb, int lines = 1, TextDirection? dir, Widget? suffix, String? helper, Key? key}) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
+        key: key ?? Key('pe_$k'),
         controller: f[k],
         keyboardType: kb,
         inputFormatters: numFmt(kb),
         maxLines: lines,
         textDirection: dir,
-        decoration: InputDecoration(labelText: label + (req ? ' *' : ''), suffixIcon: suffix),
+        style: inputStyle,
+        decoration: InputDecoration(label: label(text, req), suffixIcon: suffix, helperText: helper, helperMaxLines: 2),
         validator: req
-            ? (v) => (v ?? '').trim().isEmpty ? label : null
+            ? (v) => (v ?? '').trim().isEmpty ? (ar ? 'مطلوب: $text' : 'Required') : null
+            : UiFlags.sku && k == 'sku' && (p['sku'] ?? '').toString().isNotEmpty
             // الخادم لا يمسح SKU المحفوظ إذا أُرسل فارغاً
-            : k == 'sku' && (p['sku'] ?? '').toString().isNotEmpty
             ? (v) => (v ?? '').trim().isEmpty ? (ar ? 'لا يمكن مسح SKU — اكتب رمزاً جديداً' : 'SKU can\'t be cleared') : null
             : null,
       ),
     );
+    Widget toggle(String k, String title, String sub) => SwitchListTile.adaptive(
+      key: Key('pe_$k'),
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: 52,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(sub, style: TextStyle(fontSize: 12.5, color: cs.outline)),
+      value: p[k] == true,
+      onChanged: (v) => setState(() => p[k] = v),
+    );
     final selectedCats = ((p['category_ids'] ?? []) as List).map((e) => (e as num).toInt()).toSet();
+    final mainCats = categories.where((c) => selectedCats.contains(c['id'])).toList();
+    String catName(Map c) => (ar ? c['name_ar'] : (c['name_en'] ?? c['name_ar'])).toString();
+    const decimal = TextInputType.numberWithOptions(decimal: true);
     return Scaffold(
       appBar: AppBar(title: Text(widget.product == null ? (ar ? 'منتج جديد' : 'New product') : context.tr('edit'))),
+      // زر الحفظ ثابت تحت، فوق منطقة الأمان
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: BusyButton(label: context.tr('save'), icon: Icons.check_rounded, onPressed: _save),
+          child: SizedBox(
+            height: 50,
+            child: BusyButton(key: const Key('pe_save'), label: context.tr('save'), icon: Icons.check_rounded, onPressed: _save),
+          ),
         ),
       ),
       body: Form(
         key: _form,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.only(top: 8, bottom: 24),
           children: [
             if (error != null)
@@ -966,101 +1029,104 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
                   error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: cs.error, fontWeight: FontWeight.w600),
                 ),
               ),
+            SectionCard(
+              title: ar ? 'المعلومات الأساسية' : 'Basics',
+              child: Column(
+                children: [
+                  field('name_ar', ar ? 'اسم المنتج' : 'Product name', req: true),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: field('price', ar ? 'السعر الأصلي (د.ك)' : 'Price (KWD)', req: true, kb: decimal)),
+                      const SizedBox(width: 10),
+                      Expanded(child: field('stock_qty', ar ? 'الكمية المتوفرة' : 'Quantity', req: true, kb: TextInputType.number)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
             ProductImagesEditor(
               images: ((p['images'] ?? []) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(),
               altOf: () => c('name_ar').text.trim(),
               onChanged: (l) => setState(() => p['images'] = l),
             ),
             SectionCard(
-              title: context.tr('product_details'),
-              child: Column(
-                children: [
-                  field('name_ar', context.tr('name_ar'), req: true),
-                  field('name_en', context.tr('name_en'), dir: TextDirection.ltr),
-                  field('short_description', context.tr('short_desc'), lines: 3),
-                ],
-              ),
+              title: ar ? 'المخزون' : 'Stock',
+              child: field('low_stock_threshold', ar ? 'تنبيه عند انخفاض الكمية (اختياري)' : 'Low-stock alert (optional)', kb: TextInputType.number),
             ),
             SectionCard(
-              title: context.tr('price'),
+              title: ar ? 'نقطة البيع والمحل' : 'Point of sale',
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: field('price', context.tr('price'), req: true, kb: const TextInputType.numberWithOptions(decimal: true))),
-                      const SizedBox(width: 10),
-                      Expanded(child: field('sale_price', context.tr('sale_price'), kb: const TextInputType.numberWithOptions(decimal: true))),
-                    ],
+                  field(
+                    'barcode',
+                    ar ? 'الباركود' : 'Barcode',
+                    dir: TextDirection.ltr,
+                    suffix: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: const Key('pe_barcode_scan'),
+                          tooltip: ar ? 'مسح بالكاميرا' : 'Scan',
+                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                          icon: const Icon(Icons.qr_code_scanner_rounded, color: Brand.teal),
+                          onPressed: () async {
+                            final v = await (productSkuScanner ?? (ctx) => scanCode(ctx, title: 'امسح باركود المنتج'))(context);
+                            if (v != null && v.isNotEmpty) setState(() => f['barcode']!.text = v.replaceAll(RegExp(r'\s+'), ''));
+                          },
+                        ),
+                        TextButton(
+                          key: const Key('pe_barcode_gen'),
+                          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                          onPressed: _genBarcode,
+                          child: Text(ar ? 'توليد' : 'New'),
+                        ),
+                      ],
+                    ),
                   ),
                   if (seesCost) ...[
                     TextFormField(
                       key: const Key('edit_cost'),
                       controller: f['cost'],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: decimal,
                       inputFormatters: numInput,
+                      style: inputStyle,
                       decoration: InputDecoration(
-                        labelText: ar ? 'تكلفة الشراء (سعر الشراء من المورد)' : 'Purchase cost',
+                        labelText: ar ? 'التكلفة للقطعة (د.ك)' : 'Cost per unit (KWD)',
                         prefixIcon: const Icon(Icons.shopping_cart_checkout_rounded),
                         helperText: ar ? 'لا تظهر للعملاء — لحساب الأرباح فقط' : 'Hidden from customers — used for profit',
                       ),
-                      validator: (v) => (v ?? '').trim().isNotEmpty && double.tryParse(v!.trim().replaceAll(',', '.')) == null ? (ar ? 'اكتب رقماً' : 'Number') : null,
+                      validator: (v) => (v ?? '').trim().isNotEmpty && double.tryParse(NumInput.norm(v!.trim()).replaceAll(',', '.')) == null ? (ar ? 'اكتب رقماً' : 'Number') : null,
                     ),
                     _ProfitHint(price: f['sale_price']!.text.trim().isNotEmpty ? f['sale_price']!.text : f['price']!.text, cost: f['cost']!.text),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
                   ],
+                  toggle('is_service', ar ? 'خدمة بدون مخزون' : 'Service (no stock)', ar ? 'مثل التركيب أو الصيانة: تُباع بدون كمية.' : 'Sold without stock.'),
+                  toggle('track_serial', ar ? 'يتطلب رقماً تسلسلياً (IMEI)' : 'Requires serial (IMEI)', ar ? 'للجوالات والأجهزة: يُطلب رقم لكل قطعة عند البيع.' : 'A serial per unit at sale.'),
+                  const SizedBox(height: 8),
                   // مدة الضمان: تظهر للعميل في صفحة المنتج، والطلب الجديد يأخذها (فارغ = بدون ضمان)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: TextFormField(
-                      key: const Key('pe_warranty'),
-                      controller: f['warranty_months'],
-                      keyboardType: TextInputType.number,
-                      inputFormatters: numFmt(TextInputType.number),
-                      decoration: InputDecoration(
-                        labelText: ar ? 'مدة الضمان بالأشهر' : 'Warranty (months)',
-                        prefixIcon: const Icon(Icons.verified_user_rounded),
-                        suffixText: ar ? 'شهر' : 'mo',
-                        helperText: ar ? 'فارغ = بدون ضمان. يظهر للعميل في صفحة المنتج والفاتورة' : 'Empty = no warranty',
-                      ),
-                      validator: (v) {
-                        final t = NumInput.norm((v ?? '').trim());
-                        if (t.isEmpty) return null;
-                        final m = int.tryParse(t);
-                        return m == null || m < 0 || m > 240 ? (ar ? 'من 0 إلى 240 شهر' : '0–240') : null;
-                      },
+                  TextFormField(
+                    key: const Key('pe_warranty'),
+                    controller: f['warranty_months'],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: numFmt(TextInputType.number),
+                    style: inputStyle,
+                    decoration: InputDecoration(
+                      labelText: ar ? 'مدة الضمان بالأشهر' : 'Warranty (months)',
+                      prefixIcon: const Icon(Icons.verified_user_rounded),
+                      suffixText: ar ? 'شهر' : 'mo',
+                      helperText: ar ? 'فارغ = بدون ضمان. يظهر للعميل في صفحة المنتج والفاتورة' : 'Empty = no warranty',
                     ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(child: field('stock_qty', context.tr('stock'), req: true, kb: TextInputType.number)),
-                      const SizedBox(width: 10),
-                      Expanded(child: field('low_stock_threshold', context.tr('low_threshold'), kb: TextInputType.number)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: field(
-                          'sku',
-                          context.tr('sku'),
-                          dir: TextDirection.ltr,
-                          suffix: IconButton(
-                            key: const Key('pe_sku_scan'),
-                            tooltip: ar ? 'مسح بالكاميرا' : 'Scan',
-                            icon: const Icon(Icons.qr_code_scanner_rounded, color: Brand.teal),
-                            onPressed: () async {
-                              final v = await (productSkuScanner ?? (ctx) => scanCode(ctx, title: 'امسح باركود المنتج'))(context);
-                              if (v != null && v.isNotEmpty) setState(() => f['sku']!.text = v);
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(child: field('weight_kg', context.tr('weight'), kb: const TextInputType.numberWithOptions(decimal: true))),
-                    ],
+                    validator: (v) {
+                      final t = NumInput.norm((v ?? '').trim());
+                      if (t.isEmpty) return null;
+                      final m = int.tryParse(t);
+                      return m == null || m < 0 || m > 240 ? (ar ? 'من 0 إلى 240 شهر' : '0–240') : null;
+                    },
                   ),
                 ],
               ),
@@ -1071,7 +1137,9 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   DropdownButtonFormField<int?>(
+                    key: const Key('pe_brand'),
                     isExpanded: true,
+                    style: inputStyle.copyWith(color: cs.onSurface),
                     initialValue: brands.any((b) => b['id'] == p['brand_id']) ? p['brand_id'] as int? : null,
                     decoration: InputDecoration(labelText: ar ? 'العلامة التجارية' : 'Brand'),
                     items: [
@@ -1080,8 +1148,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                     ],
                     onChanged: (v) => setState(() => p['brand_id'] = v),
                   ),
-                  const SizedBox(height: 12),
-                  Text(ar ? 'الأقسام' : 'Categories', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 14),
+                  Text(ar ? 'الأقسام (أكثر من قسم)' : 'Categories', style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -1089,7 +1157,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                     children: [
                       for (final cat in categories)
                         FilterChip(
-                          label: Text((ar ? cat['name_ar'] : (cat['name_en'] ?? cat['name_ar'])).toString()),
+                          label: Text(catName(cat)),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           selected: selectedCats.contains(cat['id']),
                           onSelected: (v) => setState(() {
                             final s = selectedCats.toSet();
@@ -1099,30 +1168,24 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                         ),
                     ],
                   ),
+                  if (mainCats.length > 1) ...[
+                    const SizedBox(height: 14),
+                    // القسم الرئيسي: من الأقسام المختارة (بدونه يأخذ الخادم أول قسم)
+                    DropdownButtonFormField<int?>(
+                      key: ValueKey('pe_main_cat_${mainCats.length}'),
+                      isExpanded: true,
+                      style: inputStyle.copyWith(color: cs.onSurface),
+                      initialValue: mainCats.any((c) => c['id'] == p['category_id']) ? p['category_id'] as int? : null,
+                      decoration: InputDecoration(labelText: ar ? 'القسم الرئيسي' : 'Main category'),
+                      items: [
+                        DropdownMenuItem<int?>(value: null, child: Text(ar ? 'تلقائي (أول قسم)' : 'Auto (first)')),
+                        for (final cat in mainCats) DropdownMenuItem<int?>(value: cat['id'] as int, child: Text(catName(cat))),
+                      ],
+                      onChanged: (v) => setState(() => p['category_id'] = v),
+                    ),
+                  ],
                 ],
               ),
-            ),
-            SectionCard(
-              child: Column(
-                children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(context.tr('show_in_store')),
-                    value: p['is_visible'] != false,
-                    onChanged: (v) => setState(() => p['is_visible'] = v),
-                  ),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(context.tr('featured')),
-                    value: p['is_featured'] == true,
-                    onChanged: (v) => setState(() => p['is_featured'] = v),
-                  ),
-                ],
-              ),
-            ),
-            SectionCard(
-              title: 'SEO',
-              child: Column(children: [field('meta_title', ar ? 'عنوان SEO' : 'Meta title'), field('meta_description', ar ? 'وصف SEO' : 'Meta description', lines: 2)]),
             ),
           ],
         ),

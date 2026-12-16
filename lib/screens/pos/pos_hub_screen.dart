@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/api_client.dart';
+import '../../core/locks.dart';
+import '../../core/session.dart';
 import '../../core/nav.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
@@ -75,13 +78,15 @@ class _PosHubScreenState extends State<PosHubScreen> with Loader {
       final t = mapOf(today?['today']);
       final o = overview ?? {};
       var i = 0;
-      Widget tile(String key, IconData icon, String label, Color color, Widget page, {String? sub, bool show = true}) => !show
+      final session = context.watch<Session>();
+      // صفحة نقطة البيع المقفولة من المطوّر تختفي
+      Widget tile(String key, IconData icon, String label, Color color, Widget page, {String? sub, bool show = true}) => !show || session.locked(Locks.posTiles[key]!)
           ? const SizedBox.shrink()
           : FadeSlideIn(
               index: i++,
               child: Pressable(
                 onTap: () async {
-                  await push(context, page);
+                  await pushSection(context, Locks.posTiles[key]!, page);
                   reload();
                 },
                 child: Card(
@@ -113,9 +118,12 @@ class _PosHubScreenState extends State<PosHubScreen> with Loader {
                 ),
               ),
             );
+      // نفس ترتيب القائمة الجانبية في لوحة الويب
       final tiles = [
         tile('sales', Icons.receipt_long_rounded, 'فواتير المحل', Brand.blue, const SalesScreen()),
         tile('customers', Icons.people_alt_rounded, 'عملاء المحل والآجل', Brand.teal, const PosCustomersScreen(), sub: today == null ? null : 'الآجل ${money(today!['receivables'])}'),
+        tile('expenses', Icons.money_off_rounded, 'المصروفات', Brand.red, const ExpensesScreen(), show: manage),
+        tile('used', Icons.phone_android_rounded, 'الأجهزة المستعملة', Brand.purple, const UsedDevicesScreen()),
         tile('purchases', Icons.shopping_cart_rounded, 'فواتير الشراء', Brand.orange, const PurchasesScreen(), show: can['purchases'] == true, sub: null),
         tile(
           'suppliers',
@@ -126,13 +134,11 @@ class _PosHubScreenState extends State<PosHubScreen> with Loader {
           show: can['suppliers'] == true,
           sub: o['dues'] is Map && n(o['dues']['total']) > 0 ? 'مستحق ${money(o['dues']['total'])}' : null,
         ),
-        tile('expenses', Icons.money_off_rounded, 'المصروفات', Brand.red, const ExpensesScreen(), show: manage),
-        tile('reports', Icons.insights_rounded, 'تقارير الشركة', Brand.green, const ReportsScreen(), show: manage),
-        tile('stock', Icons.inventory_2_rounded, 'المخزون والحركات', Brand.amber, const StockScreen(), show: manage, sub: today?['low_stock'] == null ? null : 'منخفض ${today!['low_stock']}'),
         tile('serials', Icons.qr_code_2_rounded, 'IMEI / السيريال', Brand.link, const StockScreen(initial: 2), show: manage),
-        tile('used', Icons.phone_android_rounded, 'الأجهزة المستعملة', Brand.purple, const UsedDevicesScreen()),
+        tile('stock', Icons.inventory_2_rounded, 'المخزون والحركات', Brand.amber, const StockScreen(), show: manage, sub: today?['low_stock'] == null ? null : 'منخفض ${today!['low_stock']}'),
         tile('settings', Icons.tune_rounded, 'إعدادات المحل', Brand.slate, const PosSettingsScreen(), show: manage),
         tile('cashiers', Icons.badge_rounded, 'الكاشيرية', Brand.sun, const CashiersScreen(), show: manage),
+        tile('reports', Icons.insights_rounded, 'تقارير الشركة', Brand.green, const ReportsScreen(), show: manage),
       ];
       return ListView(
         padding: const EdgeInsets.only(top: 12, bottom: 40),
@@ -141,7 +147,7 @@ class _PosHubScreenState extends State<PosHubScreen> with Loader {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: Pressable(
               onTap: () async {
-                await push(context, const SellScreen());
+                await pushSection(context, 'pos:sell', const SellScreen());
                 reload();
               },
               child: Container(
@@ -295,18 +301,19 @@ class PosShortcuts extends StatelessWidget {
 
   final VoidCallback? onReturn;
 
+  /// نفس ترتيب القائمة الجانبية في لوحة الويب
   static const items = <(String, IconData, String, Color)>[
     ('sales', Icons.receipt_long_rounded, 'فواتير المحل', Brand.blue),
     ('customers', Icons.people_alt_rounded, 'العملاء', Brand.teal),
+    ('expenses', Icons.money_off_rounded, 'المصروفات', Brand.red),
+    ('used', Icons.phone_android_rounded, 'المستعمل', Brand.purple),
     ('purchases', Icons.shopping_cart_rounded, 'فواتير الشراء', Brand.orange),
     ('suppliers', Icons.store_rounded, 'الموردين', Brand.navy2),
-    ('expenses', Icons.money_off_rounded, 'المصروفات', Brand.red),
-    ('reports', Icons.insights_rounded, 'التقارير', Brand.green),
-    ('stock', Icons.inventory_2_rounded, 'المخزون', Brand.amber),
     ('serials', Icons.qr_code_2_rounded, 'IMEI', Brand.link),
-    ('used', Icons.phone_android_rounded, 'المستعمل', Brand.purple),
+    ('stock', Icons.inventory_2_rounded, 'المخزون', Brand.amber),
     ('settings', Icons.tune_rounded, 'الإعدادات', Brand.slate),
     ('cashiers', Icons.badge_rounded, 'الكاشيرية', Brand.sun),
+    ('reports', Icons.insights_rounded, 'التقارير', Brand.green),
   ];
 
   static Widget page(String key) => switch (key) {
@@ -326,6 +333,12 @@ class PosShortcuts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final s = context.watch<Session>();
+    final shown = [
+      for (final it in items)
+        if (!s.locked(Locks.posTiles[it.$1]!)) it,
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
     return Card(
       key: const Key('pos_shortcuts'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -347,7 +360,7 @@ class PosShortcuts extends StatelessWidget {
                     key: const Key('pos_shortcuts_all'),
                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                     onPressed: () async {
-                      await push(context, const PosHubScreen());
+                      await pushSection(context, 'pos', const PosHubScreen());
                       onReturn?.call();
                     },
                     child: const Text('نقطة البيع'),
@@ -362,12 +375,12 @@ class PosShortcuts extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               childAspectRatio: 1.05,
               children: [
-                for (final (key, icon, label, color) in items)
+                for (final (key, icon, label, color) in shown)
                   InkWell(
                     key: Key('sc_$key'),
                     borderRadius: BorderRadius.circular(14),
                     onTap: () async {
-                      await push(context, page(key));
+                      await pushSection(context, Locks.posTiles[key]!, page(key));
                       onReturn?.call();
                     },
                     child: Column(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/l10n.dart';
+import '../core/locks.dart';
 import '../core/nav.dart';
 import '../core/session.dart';
 import '../core/sync.dart';
@@ -12,10 +13,10 @@ import 'catalog/categories_screen.dart';
 import 'catalog/pages_screen.dart';
 import 'catalog/slider_screen.dart';
 import 'settings/delivery_hours_screen.dart';
+import 'settings/developer_screen.dart';
 import 'settings/whatsapp_screen.dart';
 import 'marketing/bio_screen.dart';
 import 'marketing/coupons_screen.dart';
-import 'marketing/seo_screen.dart';
 import 'pos/pos_customers_screen.dart';
 import 'pos/pos_hub_screen.dart';
 import 'pos/sales_screen.dart';
@@ -44,7 +45,9 @@ class MoreScreen extends StatelessWidget {
     final l = context.l;
     final cs = Theme.of(context).colorScheme;
     var order = 0;
-    Widget tile(IconData icon, String key, Widget page, {bool show = true, int badge = 0, Color? color}) => !show
+    // القسم المقفول من المطوّر يختفي، والمفتوح يُفتح بحراسة القفل (SectionGuard)
+    final section = Locks.moreTiles;
+    Widget tile(IconData icon, String key, Widget page, {bool show = true, int badge = 0, Color? color}) => !show || (section[key] != null && s.locked(section[key]!))
         ? const SizedBox.shrink()
         : ListTile(
             leading: IconBox(icon, color: color ?? (Theme.of(context).brightness == Brightness.dark ? Brand.gold : Brand.navy2), size: 36),
@@ -57,31 +60,33 @@ class MoreScreen extends StatelessWidget {
                 Icon(Icons.chevron_right_rounded, color: cs.outline),
               ],
             ),
-            onTap: () => push(context, page),
+            onTap: () => section[key] == null ? push(context, page) : pushSection(context, section[key]!, page),
           );
-    Widget group(String title, List<Widget> children) => FadeSlideIn(
-      index: order++,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 6, 28, 8),
-            child: Text(
-              title,
-              style: TextStyle(color: cs.outline, fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: .2),
+    Widget group(String title, List<Widget> children) => children.every((w) => w is SizedBox)
+        ? const SizedBox.shrink()
+        : FadeSlideIn(
+            index: order++,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 6, 28, 8),
+                  child: Text(
+                    title,
+                    style: TextStyle(color: cs.outline, fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: .2),
+                  ),
+                ),
+                Card(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(children: children),
+                  ),
+                ),
+              ],
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(children: children),
-            ),
-          ),
-        ],
-      ),
-    );
+          );
     final role = s.role;
     final name = (s.admin?['name'] ?? '').toString();
     return Scaffold(
@@ -117,7 +122,7 @@ class MoreScreen extends StatelessWidget {
                           style: const TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 2),
-                        Text('${l.t('role_$role')} · ${s.storeUrl.replaceFirst('https://', '')}', style: const TextStyle(color: Color(0xFF0F5E66), fontSize: 12.5)),
+                        Text('${l.t(s.developer ? 'role_developer' : 'role_$role')} · ${s.storeUrl.replaceFirst('https://', '')}', style: const TextStyle(color: Color(0xFF0F5E66), fontSize: 12.5)),
                       ],
                     ),
                   ),
@@ -139,7 +144,6 @@ class MoreScreen extends StatelessWidget {
             tile(Icons.local_offer_rounded, 'coupons', const CouponsScreen(), color: const Color(0xFFE11D48)),
             tile(Icons.campaign_rounded, 'customer_push', const CustomerPushScreen(), show: s.can('app_push_send'), color: const Color(0xFF7C3AED)),
             tile(Icons.link_rounded, 'bio_page', const BioScreen(), color: const Color(0xFFDB2777)),
-            tile(Icons.travel_explore_rounded, 'seo', const SeoScreen(), color: Brand.blue),
           ]),
           group(l.t('catalog'), [
             tile(Icons.category_rounded, 'categories', const CategoriesScreen(), color: Brand.green),
@@ -160,6 +164,8 @@ class MoreScreen extends StatelessWidget {
           ]),
           group(l.t('system'), [
             tile(Icons.palette_rounded, 'appearance', const AppearanceScreen(), color: Brand.orange),
+            // للمطوّر فقط: قفل/فتح أقسام اللوحة والتطبيق
+            tile(Icons.developer_mode_rounded, 'developer', const DeveloperScreen(), show: s.developer, color: const Color(0xFF7C3AED)),
             tile(Icons.backup_rounded, 'backups', const BackupsScreen(), show: s.can('backups')),
             tile(Icons.system_update_alt_rounded, 'system', const SystemScreen(), show: s.can('system_migrate')),
             ListTile(

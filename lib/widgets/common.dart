@@ -220,6 +220,9 @@ class NoAccess extends StatelessWidget {
 }
 
 /// تحميل بيانات شاشة مع إعادة المحاولة والسحب للتحديث
+/// بعد السحب للتحديث في أي شاشة: نعيد قراءة auth/me (قفل الأقسام من المطوّر يطبّق مباشرة)
+void Function()? onPullRefresh;
+
 mixin Loader<T extends StatefulWidget> on State<T> {
   Map<String, dynamic>? data;
   String? error;
@@ -261,7 +264,15 @@ mixin Loader<T extends StatefulWidget> on State<T> {
     } else if (error != null && data == null) {
       child = ErrorView(key: const ValueKey('error'), message: error!, onRetry: reload);
     } else {
-      child = RefreshIndicator.adaptive(key: const ValueKey('data'), color: Brand.orange, onRefresh: reload, child: builder(data!));
+      child = RefreshIndicator.adaptive(
+        key: const ValueKey('data'),
+        color: Brand.orange,
+        onRefresh: () {
+          onPullRefresh?.call();
+          return reload();
+        },
+        child: builder(data!),
+      );
     }
     return AnimatedSwitcher(duration: const Duration(milliseconds: 300), switchInCurve: Curves.easeOut, child: child);
   }

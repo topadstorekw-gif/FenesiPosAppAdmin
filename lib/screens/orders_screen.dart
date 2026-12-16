@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
+import '../core/locks.dart';
 import '../core/nav.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
@@ -64,7 +65,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
     ctl = PagedController(_load, key: 'orders');
   }
 
-  Map<String, dynamic> _query(int page) => {'page': page, 'status': status == OrdersScreen.open ? '' : status, 'q': q, 'channel': channel, 'pay': pay, 'with_pos': 1};
+  Map<String, dynamic> _query(int page) => {
+    'page': page,
+    'status': status == OrdersScreen.open ? '' : status,
+    'q': q,
+    'channel': channel,
+    'pay': pay,
+    if (!context.read<Session>().locked('pos:sales')) 'with_pos': 1,
+  };
 
   static bool isPaid(Map o) => OrdersScreen.isPaid(o);
   static bool isDue(Map o) => OrdersScreen.isDue(o);
@@ -132,16 +140,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title ?? context.tr('orders'))),
       // طلب جديد = بيع جديد في نقطة البيع
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('new_order_pos'),
-        heroTag: 'new-order',
-        onPressed: () async {
-          await push(context, const SellScreen());
-          ctl.refresh();
-        },
-        icon: const Icon(Icons.point_of_sale_rounded),
-        label: Text(context.l.isAr ? 'طلب جديد' : 'New order'),
-      ),
+      floatingActionButton: context.watch<Session>().locked('pos:sell')
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('new_order_pos'),
+              heroTag: 'new-order',
+              onPressed: () async {
+                await pushSection(context, 'pos:sell', const SellScreen());
+                ctl.refresh();
+              },
+              icon: const Icon(Icons.point_of_sale_rounded),
+              label: Text(context.l.isAr ? 'طلب جديد' : 'New order'),
+            ),
       body: Column(
         children: [
           SearchField(
@@ -242,7 +252,7 @@ class OrderTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: () async {
           final id = (o['id'] as num).toInt();
-          await push(context, o['kind'] == 'pos' ? SaleDetailScreen(id: id) : OrderDetailScreen(orderId: id));
+          await (o['kind'] == 'pos' ? pushSection(context, 'pos:sales', SaleDetailScreen(id: id)) : push(context, OrderDetailScreen(orderId: id)));
           onChanged?.call();
         },
         child: Padding(

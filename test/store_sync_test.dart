@@ -743,8 +743,9 @@ void main() {
     // الثانية تصبح الرئيسية
     await tap(t, find.byKey(const Key('img_1')));
     await tap(t, find.byKey(const Key('img_main')));
-    await t.enterText(find.byType(TextFormField).at(3), '5');
-    await tap(t, find.text('حفظ').last);
+    await t.enterText(find.byKey(const Key('pe_price')), '5');
+    await t.enterText(find.byKey(const Key('pe_stock_qty')), '2');
+    await tap(t, find.byKey(const Key('pe_save')));
     final body = env.server.bodyOf(env.server.calls('POST', '/api/mobile/admin/products').single);
     expect(body['images'], [
       {'url': '/storage/media/102.jpg', 'media_id': 102, 'alt': 'شاحن'},
@@ -1171,7 +1172,7 @@ void main() {
     expect(find.text('🔎 شاحن × 2'), findsOneWidget);
   });
 
-  testWidgets('المنتجات: فلتر «بدون وصف بحث» (seo=no_desc) والشارة', (t) async {
+  testWidgets('المنتجات: SEO مخفي — لا فلتر «بدون وصف بحث» ولا شارة', (t) async {
     await phone(t);
     final env = TestEnv(role: 'owner');
     env.server.on(
@@ -1189,13 +1190,8 @@ void main() {
     );
     await t.pumpWidget(env.wrap(const ProductsScreen()));
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('no_desc_1')), findsOneWidget);
-    expect(find.byKey(const Key('no_desc_2')), findsNothing);
-    t.widget<FilterChips>(find.byKey(const Key('product_filter'))).onChanged('no_desc');
-    await t.pumpAndSettle();
-    final q = env.server.calls('GET', '/api/mobile/admin/products').last.url.queryParameters;
-    expect(q['seo'], 'no_desc');
-    expect(q['filter'], isNull);
+    expect(find.byKey(const Key('no_desc_1')), findsNothing);
+    expect(find.text('بدون وصف بحث'), findsNothing);
   });
 
   testWidgets('طلب المتجر: IMEI لكل منتج (كتابة + مسح) والضمان من/إلى', (t) async {

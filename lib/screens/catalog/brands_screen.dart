@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/ui_flags.dart';
 import '../../core/api_client.dart';
 import '../../core/l10n.dart';
 import '../../core/nav.dart';
@@ -87,15 +88,17 @@ class _BrandsScreenState extends State<BrandsScreen> with Loader {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: Text(ar ? 'تحسين الظهور في جوجل' : 'Google (SEO)', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    children: [
-                      tf('slug', ar ? 'الرابط (إنجليزي)' : 'Slug', ltr: true),
-                      tf('meta_title', ar ? 'عنوان جوجل' : 'Meta title', max: 70),
-                      tf('meta_description', ar ? 'وصف جوجل' : 'Meta description', lines: 2, max: 170),
-                    ],
-                  ),
+                  // SEO مخفي بطلب المالك (القيم المحفوظة تُرسل كما هي)
+                  if (UiFlags.seo)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(ar ? 'تحسين الظهور في جوجل' : 'Google (SEO)', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      children: [
+                        tf('slug', ar ? 'الرابط (إنجليزي)' : 'Slug', ltr: true),
+                        tf('meta_title', ar ? 'عنوان جوجل' : 'Meta title', max: 70),
+                        tf('meta_description', ar ? 'وصف جوجل' : 'Meta description', lines: 2, max: 170),
+                      ],
+                    ),
                   const SizedBox(height: 8),
                   BusyButton(
                     label: context.tr('save'),

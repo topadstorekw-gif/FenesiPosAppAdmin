@@ -443,8 +443,18 @@ class Line extends StatelessWidget {
   );
 }
 
-/// رموز الدول لحقل الجوال (مثل لوحة التحكم): الرمز، العلم، الاسم، طول الرقم المحلي
+/// رموز الدول في حقل جوال عملاء المحل: دول الخليج فقط وبهذا الترتيب (الرمز، العلم، الاسم، عدد أرقام الجوال)
 const countryCodes = [
+  ('965', '🇰🇼', 'الكويت', 8),
+  ('966', '🇸🇦', 'السعودية', 9),
+  ('971', '🇦🇪', 'الإمارات', 9),
+  ('973', '🇧🇭', 'البحرين', 8),
+  ('974', '🇶🇦', 'قطر', 8),
+  ('968', '🇴🇲', 'عُمان', 8),
+];
+
+/// كل الرموز المعروفة: لقراءة الأرقام المحفوظة سابقاً من دول أخرى بدون ما تتخرب (لا تظهر في الاختيار)
+const _allCodes = [
   ('965', '🇰🇼', 'الكويت', 8),
   ('966', '🇸🇦', 'السعودية', 9),
   ('971', '🇦🇪', 'الإمارات', 9),
@@ -478,7 +488,7 @@ const countryCodes = [
 (String, String) splitPhone(String? full) {
   final d = (full ?? '').replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^00'), '');
   if (d.isEmpty) return ('965', '');
-  final codes = countryCodes.map((c) => c.$1).toList()..sort((a, b) => b.length.compareTo(a.length));
+  final codes = _allCodes.map((c) => c.$1).toList()..sort((a, b) => b.length.compareTo(a.length));
   for (final c in codes) {
     if (d.startsWith(c) && d.length > c.length + 5) return (c, d.substring(c.length));
   }
@@ -490,7 +500,7 @@ String phoneValue(String cc, String local) {
   var d = local.replaceAll(RegExp(r'\D'), '');
   if (d.isEmpty) return '';
   if (d.startsWith('00')) return d.substring(2);
-  final len = countryCodes.where((c) => c.$1 == cc).firstOrNull?.$4 ?? 8;
+  final len = _allCodes.where((c) => c.$1 == cc).firstOrNull?.$4 ?? 8;
   if (d.startsWith(cc) && d.length > len) return d;
   return cc + d.replaceFirst(RegExp(r'^0+'), '');
 }
@@ -569,7 +579,7 @@ class _PhoneInputState extends State<PhoneInput> {
 
   @override
   Widget build(BuildContext context) {
-    final c = countryCodes.where((x) => x.$1 == cc).firstOrNull;
+    final c = _allCodes.where((x) => x.$1 == cc).firstOrNull;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Directionality(

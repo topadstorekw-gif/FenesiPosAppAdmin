@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
-import '../core/nav.dart';
+import '../core/locks.dart';
 import '../core/session.dart';
 import '../core/sync.dart';
 import '../core/theme.dart';
@@ -114,15 +114,15 @@ class _DashboardScreenState extends State<DashboardScreen> with Loader {
             FadeSlideIn(
               child: _TodayCard(today: Map<String, dynamic>.from((d['today'] ?? {}) as Map), name: s.admin?['name']?.toString() ?? ''),
             ),
-            FadeSlideIn(index: 1, child: _NewSaleCard(onDone: reload)),
+            if (!s.locked('pos:sell')) FadeSlideIn(index: 1, child: _NewSaleCard(onDone: reload)),
             FadeSlideIn(index: 2, child: _attention(counts)),
-            if (s.role == 'owner' || s.role == 'manager')
+            if ((s.role == 'owner' || s.role == 'manager') && !s.locked('pos') && !s.locked('orders'))
               PosDashCard(
                 data: d['pos_today'] is Map ? Map<String, dynamic>.from(d['pos_today'] as Map) : null,
                 today: d['today'] is Map ? Map<String, dynamic>.from(d['today'] as Map) : null,
                 storeDue: d['store_due'] as num?,
               ),
-            if (s.role == 'owner' || s.role == 'manager') PosShortcuts(onReturn: reload),
+            if ((s.role == 'owner' || s.role == 'manager') && !s.locked('pos')) PosShortcuts(onReturn: reload),
             FadeSlideIn(
               index: 3,
               child: Padding(
@@ -143,7 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> with Loader {
             ),
             FadeSlideIn(index: 4, child: _kpis(d)),
             _SalesChart(series: ((d['series'] ?? []) as List).map((e) => (e as num).toDouble()).toList(), previous: ((d['previous'] ?? []) as List).map((e) => (e as num).toDouble()).toList()),
-            _latest(d),
+            if (!s.locked('orders')) _latest(d),
             _top(d),
           ],
         );
@@ -160,65 +160,67 @@ class _DashboardScreenState extends State<DashboardScreen> with Loader {
     final oc = data?['order_counts'] is Map ? Map<String, dynamic>.from(data!['order_counts'] as Map) : <String, dynamic>{};
     int m(String k) => (oc[k] as num?)?.toInt() ?? 0;
     final int open = oc.isEmpty ? n('new_orders') + n('processing_orders') : math.max<int>(n('new_orders'), m('new')) + math.max<int>(n('processing_orders'), m('processing')) + m('on_hold');
+    final s = context.watch<Session>();
     final tiles = [
-      _AttnTile(
-        key: const Key('attn_new_orders'),
-        label: context.tr('new_orders'),
-        count: open,
-        icon: Icons.shopping_bag_rounded,
-        colors: const [Color(0xFF3B9BFF), Color(0xFF0B5CAD)],
-        onTap: () async {
-          await push(context, OrdersScreen(initialStatus: OrdersScreen.open, title: context.tr('new_orders')));
-          reload();
-        },
-      ),
-      _AttnTile(
-        key: const Key('attn_reviews'),
-        label: context.tr('pending_reviews'),
-        count: n('pending_reviews'),
-        icon: Icons.reviews_rounded,
-        colors: const [Color(0xFFFFD814), Color(0xFFFFA41C)],
-        onTap: () async {
-          await push(context, const ReviewsScreen());
-          reload();
-        },
-      ),
-      _AttnTile(
-        key: const Key('attn_low'),
-        label: context.tr('low_stock'),
-        count: n('low_stock'),
-        icon: Icons.warning_rounded,
-        colors: const [Color(0xFFFFB547), Color(0xFFD9730D)],
-        onTap: () => push(context, const ProductsScreen(initialStock: 'low')),
-      ),
-      _AttnTile(
-        key: const Key('attn_out'),
-        label: context.tr('out_of_stock'),
-        count: n('out_of_stock'),
-        icon: Icons.remove_shopping_cart_rounded,
-        colors: const [Color(0xFFFF6B5A), Color(0xFFB12704)],
-        onTap: () => push(context, const ProductsScreen(initialStock: 'out')),
-      ),
+      if (!s.locked('orders'))
+        _AttnTile(
+          key: const Key('attn_new_orders'),
+          label: context.tr('new_orders'),
+          count: open,
+          icon: Icons.shopping_bag_rounded,
+          colors: const [Color(0xFF3B9BFF), Color(0xFF0B5CAD)],
+          onTap: () async {
+            await pushSection(context, 'orders', OrdersScreen(initialStatus: OrdersScreen.open, title: context.tr('new_orders')));
+            reload();
+          },
+        ),
+      if (!s.locked('reviews'))
+        _AttnTile(
+          key: const Key('attn_reviews'),
+          label: context.tr('pending_reviews'),
+          count: n('pending_reviews'),
+          icon: Icons.reviews_rounded,
+          colors: const [Color(0xFFFFD814), Color(0xFFFFA41C)],
+          onTap: () async {
+            await pushSection(context, 'reviews', const ReviewsScreen());
+            reload();
+          },
+        ),
+      if (!s.locked('products'))
+        _AttnTile(
+          key: const Key('attn_low'),
+          label: context.tr('low_stock'),
+          count: n('low_stock'),
+          icon: Icons.warning_rounded,
+          colors: const [Color(0xFFFFB547), Color(0xFFD9730D)],
+          onTap: () => pushSection(context, 'products', const ProductsScreen(initialStock: 'low')),
+        ),
+      if (!s.locked('products'))
+        _AttnTile(
+          key: const Key('attn_out'),
+          label: context.tr('out_of_stock'),
+          count: n('out_of_stock'),
+          icon: Icons.remove_shopping_cart_rounded,
+          colors: const [Color(0xFFFF6B5A), Color(0xFFB12704)],
+          onTap: () => pushSection(context, 'products', const ProductsScreen(initialStock: 'out')),
+        ),
     ];
+    if (tiles.isEmpty) return const SizedBox.shrink();
+    // مربعان في كل صف (القسم المقفول من المطوّر لا يظهر مربعه)
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(child: tiles[0]),
-              const SizedBox(width: 10),
-              Expanded(child: tiles[1]),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: tiles[2]),
-              const SizedBox(width: 10),
-              Expanded(child: tiles[3]),
-            ],
-          ),
+          for (var i = 0; i < tiles.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 10),
+                Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -310,7 +312,9 @@ class _DashboardScreenState extends State<DashboardScreen> with Loader {
                 for (final o in list)
                   ListTile(
                     // فاتورة المحل (src=pos) تفتح صفحة الفاتورة، وطلب المتجر صفحة الطلب
-                    onTap: () => push(context, o['src'] == 'pos' ? SaleDetailScreen(id: (o['id'] as num).toInt()) : OrderDetailScreen(orderId: (o['id'] as num).toInt())),
+                    onTap: () => o['src'] == 'pos'
+                        ? pushSection(context, 'pos:sales', SaleDetailScreen(id: (o['id'] as num).toInt()))
+                        : pushSection(context, 'orders', OrderDetailScreen(orderId: (o['id'] as num).toInt())),
                     leading: IconBox(Fmt.statusIcon(o['status'].toString()), color: Fmt.statusColor(o['status'].toString()), size: 40),
                     title: Text('#${o['number']} · ${o['customer'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text('${Fmt.countryFlag(o['country']?.toString())} ${Fmt.ago(o['created_at'], ar: context.l.isAr)}'),
@@ -384,7 +388,7 @@ class _NewSaleCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Pressable(
         onTap: () async {
-          await push(context, const SellScreen());
+          await pushSection(context, 'pos:sell', const SellScreen());
           onDone();
         },
         child: Container(

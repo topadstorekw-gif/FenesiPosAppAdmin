@@ -216,6 +216,8 @@ class L10n {
     'refresh': ['تحديث', 'Refresh'],
     'view_all': ['عرض الكل', 'View all'],
     'role_owner': ['المالك', 'Owner'],
+    'role_developer': ['المطوّر', 'Developer'],
+    'developer': ['المطوّر: أقسام اللوحة', 'Developer: sections'],
     'role_manager': ['مدير', 'Manager'],
     'role_staff': ['موظف', 'Staff'],
   };
