@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/l10n.dart';
 import '../core/locks.dart';
+import '../core/ui_flags.dart';
 import '../core/nav.dart';
 import '../core/session.dart';
 import '../core/sync.dart';
@@ -140,11 +141,13 @@ class MoreScreen extends StatelessWidget {
             tile(Icons.star_rounded, 'reviews', const ReviewsScreen(), badge: sync.pendingReviews, color: Brand.orange),
             tile(Icons.insights_rounded, 'activity', const ActivityScreen(), show: s.can('activity_view'), color: const Color(0xFF0891B2)),
           ]),
-          group(l.t('marketing'), [
-            tile(Icons.local_offer_rounded, 'coupons', const CouponsScreen(), color: const Color(0xFFE11D48)),
-            tile(Icons.campaign_rounded, 'customer_push', const CustomerPushScreen(), show: s.can('app_push_send'), color: const Color(0xFF7C3AED)),
-            tile(Icons.link_rounded, 'bio_page', const BioScreen(), color: const Color(0xFFDB2777)),
-          ]),
+          // قسم التسويق مخفي بطلب المالك (UiFlags.marketing)
+          if (UiFlags.marketing)
+            group(l.t('marketing'), [
+              tile(Icons.local_offer_rounded, 'coupons', const CouponsScreen(), color: const Color(0xFFE11D48)),
+              tile(Icons.campaign_rounded, 'customer_push', const CustomerPushScreen(), show: s.can('app_push_send'), color: const Color(0xFF7C3AED)),
+              tile(Icons.link_rounded, 'bio_page', const BioScreen(), color: const Color(0xFFDB2777)),
+            ]),
           group(l.t('catalog'), [
             tile(Icons.category_rounded, 'categories', const CategoriesScreen(), color: Brand.green),
             tile(Icons.workspace_premium_rounded, 'brands', const BrandsScreen(), color: Brand.amber),
